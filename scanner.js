@@ -321,6 +321,73 @@
       return [name, childKey, childSeries, groupKey || ''];
     return [groupName, groupKey, '', ''];
   }
+
+  // Collection / omnibus ranges: "Magic Tree House Collection Books 1-8",
+  // "Books 1 to 8", "Collection: Books 1–8". Android splits a loose
+  // collection folder into separate books (isLooseCollectionFiles); a
+  // single collection file becomes one series entry per book sharing
+  // the file, so playback is never lost.
+  const KNOWN_COLLECTION_TITLES = {
+    'magic tree house': ['Dinosaurs Before Dark','The Knight at Dawn',
+      'Mummies in the Morning','Pirates Past Noon','Night of the Ninjas',
+      'Afternoon on the Amazon','Sunset of the Sabertooth','Midnight on the Moon',
+      'Dolphins at Daybreak','Ghost Town at Sundown','Lions at Lunchtime',
+      'Polar Bears Past Bedtime','Vacation Under the Volcano','Day of the Dragon King',
+      'Viking Ships at Sunrise','Hour of the Olympics']
+  };
+  function collectionRange(name) {
+    if (!name) return null;
+    const x = cleanFolderName(name);
+    let m = x.match(/\bbooks?\s*(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\b/i);
+    if (!m) m = x.match(/\bcollection\b[^0-9]*(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\b/i);
+    if (!m) return null;
+    const from = parseInt(m[1], 10), to = parseInt(m[2], 10);
+    if (!(to > from) || to - from > 30) return null;
+    let series = x.slice(0, m.index)
+      .replace(/\s*[-–—:]?\s*(collection|omnibus|box set|complete|full)?\s*$/i, '')
+      .replace(/\s*[-–—:]\s*$/, '').trim();
+    series = parseAuthorTitle(series)[0] || series;
+    if (!series || isGenericRoot(series)) return null;
+    return { from, to, count: to - from + 1, series };
+  }
+  function expandCollectionBook(b) {
+    const range = collectionRange(b.title) || collectionRange(b.groupName) ||
+      (b.tracks.length === 1 ? collectionRange(b.tracks[0].name) : null);
+    if (!range) return [b];
+    const known = KNOWN_COLLECTION_TITLES[norm(range.series)] || [];
+    const mkTitle = n => known[n - 1] || (range.series + ' Book ' + n);
+    if (b.tracks.length > 1) {
+      // Multi-file collection: one series book per file, unless the
+      // files are really chapters of one book.
+      const parts = b.tracks.map((t, i) => {
+        let title = stripLeadingOrder(parseAuthorTitle(t.name)[0]);
+        title = title.replace(new RegExp('^' + range.series.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*[-–—:]?\\s*', 'i'), '').trim();
+        const no = leadingOrderNumber(t.name) || seriesIndexFromName(t.name) || (range.from + i);
+        return { t, title, no };
+      });
+      const chapterish = parts.some(p => !p.title || /^(chapter|part|disc|cd|track)\b/i.test(p.title) ||
+        norm(p.title) === norm(range.series) || chapterFileParts(p.t.name));
+      const distinct = new Set(parts.map(p => norm(p.title))).size;
+      if (chapterish || distinct < 2) return [b];
+      return parts.map(p => ({ ...b, id: b.id + '|book' + p.no,
+        title: p.title, series: range.series, seriesNo: p.no,
+        collectionPart: p.no, collectionOf: range.count,
+        tracks: [{ ...p.t, label: p.title }] }));
+    }
+    if (b.tracks.length === 1) {
+      const out = [];
+      for (let n = range.from; n <= range.to; n++) {
+        out.push({ ...b, id: b.id + '|book' + n, title: mkTitle(n),
+          series: range.series, seriesNo: n,
+          collectionPart: n, collectionOf: range.count,
+          startFraction: (n - range.from) / range.count,
+          tracks: [{ ...b.tracks[0],
+            label: mkTitle(n) + ' (in collection file, books ' + range.from + '-' + range.to + ')' }] });
+      }
+      return out;
+    }
+    return [b];
+  }
   const natural = (a, b) => a.name.localeCompare(b.name, 'en-GB', { numeric: true, sensitivity: 'base' });
 
   // Scan a nested tree: {name, type:'folder'|'file', id, children[]}
@@ -399,15 +466,16 @@
                  : base(t.name) }))
       });
     }
-    out.sort((a, b) =>
+    const expanded = out.flatMap(expandCollectionBook);
+    expanded.sort((a, b) =>
       (a.series || '').localeCompare(b.series || '') ||
       (a.seriesNo - b.seriesNo) || a.title.localeCompare(b.title));
-    return out;
+    return expanded;
   }
   return { base, norm, cleanTitleNoise, cleanFolderName, isGenericRoot, isGenericFolder,
     chapterFileParts, isChapterPatternFile, leadingOrderNumber, stripLeadingOrder,
     isNumberedBookFolder, personLike, stripEditionTags, parentSeriesAuthor,
     parseAuthorTitle, isTrackFileName, isNonBookTrackName, chapterDominated,
     isLooseCollectionFiles, isLooseSeriesFile, seriesCodeTitle, seriesIndexFromName,
-    childContext, scanTree, kindFromName, isImage };
+    childContext, scanTree, kindFromName, isImage, collectionRange, expandCollectionBook };
 });

@@ -1,5 +1,5 @@
-const CACHE='bookswitch-web-v6';
-const ASSETS=['.','index.html?v=6','styles.css?v=6','scanner.js?v=6','meta.js?v=6','scanflow.js?v=6','app.js?v=6','manifest.webmanifest?v=6','logo.svg?v=6','icon-192.png?v=6','icon-512.png?v=6','icon-maskable-512.png?v=6','apple-touch-icon.png?v=6','favicon.ico?v=6'];
+const CACHE='bookswitch-web-v7';
+const ASSETS=['.','index.html?v=7','styles.css?v=7','scanner.js?v=7','meta.js?v=7','scanflow.js?v=7','app.js?v=7','manifest.webmanifest?v=7','logo.svg?v=7','icon-192.png?v=7','icon-512.png?v=7','icon-maskable-512.png?v=7','apple-touch-icon.png?v=7','favicon.ico?v=7'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).catch(()=>{}));});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{

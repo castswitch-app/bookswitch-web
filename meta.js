@@ -198,6 +198,14 @@ const PUBLISHERS=['pottermore','audible studios','audible','penguin audio','peng
 const isPublisherAuthor=a=>PUBLISHERS.includes(norm(a));
 const isBadAuthor=a=>isPlaceholderAuthor(a)||isPublisherAuthor(a)
  ||norm(a).split(' ').filter(Boolean).length>5;
+function cleanDesc(s){if(!s)return '';
+ let x=String(s).replace(/<br\s*\/?>/gi,' ').replace(/<\/(p|div|li)>/gi,' ')
+  .replace(/<[^>]*>/g,' ');
+ x=x.replace(/&#x([0-9a-f]+);/gi,(m,h)=>String.fromCodePoint(parseInt(h,16)))
+  .replace(/&#(\d+);/g,(m,d)=>String.fromCodePoint(parseInt(d,10)))
+  .replace(/&nbsp;/gi,' ').replace(/&quot;/gi,'"').replace(/&apos;/gi,"'")
+  .replace(/&lt;/gi,'<').replace(/&gt;/gi,'>').replace(/&amp;/gi,'&');
+ return x.replace(/\s+/g,' ').trim();}
 const cleanBookTitle=t=>(t||'').replace(/\s*\((various artists|various|unabridged|abridged|audiobook|full cast|dramatised|dramatized|\d{4})\)\s*/gi,' ').replace(/ +/g,' ').trim();
 const JUNK_AUTHORS=['john williams','aristides ruiz','dena neusner','mary grandpre','jim kay','brian selznick','douglas carrel'];
 const isJunkAuthor=a=>JUNK_AUTHORS.includes(norm(a))||/\b(illustrator|illustrated by|composer|music by|adapted by|translator|editor)\b/i.test(a||'');
@@ -249,6 +257,12 @@ const KNOWN_SERIES=[
  {series:'The Chronicles of Narnia',author:'C. S. Lewis',books:[
   ['magicians nephew',1],['lion the witch and the wardrobe',2],['horse and his boy',3],
   ['prince caspian',4],['voyage of the dawn treader',5],['silver chair',6],['last battle',7]]},
+ {series:'Magic Tree House',author:'Mary Pope Osborne',books:[
+  ['dinosaurs before dark',1],['knight at dawn',2],['mummies in the morning',3],
+  ['pirates past noon',4],['night of the ninjas',5],['afternoon on the amazon',6],
+  ['sunset of the sabertooth',7],['midnight on the moon',8],
+  ['dolphins at daybreak',9],['ghost town at sundown',10],['lions at lunchtime',11],
+  ['polar bears past bedtime',12]]},
  {series:'Harry Potter',author:'J. K. Rowling',books:[
   ['philosophers stone',1],['chamber of secrets',2],['prisoner of azkaban',3],
   ['goblet of fire',4],['order of the phoenix',5],['half blood prince',6],['deathly hallows',7]]}];
@@ -331,10 +345,47 @@ function mayMergeBooks(a,b){
  if(!authOk)return false;
  // Same volume number (or one unknown) + same title = duplicate.
  return true;}
+
+const COLLECTION_TITLES={'magic tree house':['Dinosaurs Before Dark','The Knight at Dawn','Mummies in the Morning','Pirates Past Noon','Night of the Ninjas','Afternoon on the Amazon','Sunset of the Sabertooth','Midnight on the Moon','Dolphins at Daybreak','Ghost Town at Sundown','Lions at Lunchtime','Polar Bears Past Bedtime']};
+function collectionRangeOf(b){
+ for(const src of [b.title,b.groupName,(b.tracks&&b.tracks.length===1)?b.tracks[0].name:'']){
+  if(!src)continue;
+  const m=String(src).match(/\bbooks?\s*(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\b/i);
+  if(!m)continue;
+  const from=+m[1],to=+m[2];if(!(to>from)||to-from>30)continue;
+  let series=String(src).slice(0,m.index).replace(/\s*[-–—:]?\s*(collection|omnibus|box set|complete|full)?\s*$/i,'').replace(/\s*[-–—:]\s*$/,'').trim();
+  series=cleanBookTitle(series);
+  if(series)return{from,to,count:to-from+1,series};}
+ return null;}
+function expandCollections(list){
+ const out=[];
+ for(const b of list||[]){
+  if(b.collectionPart){out.push(b);continue;}
+  const r=collectionRangeOf(b);
+  if(!r||!(b.tracks||[]).length){out.push(b);continue;}
+  const known=COLLECTION_TITLES[norm(r.series)]||[];
+  const mk=n=>known[n-1]||(r.series+' Book '+n);
+  if(b.tracks.length>1){
+   const parts=b.tracks.map((t,i)=>{
+    let title=cleanBookTitle(String(t.name||t.label||'').replace(/\.(mp3|m4b|m4a|aac|flac|ogg|opus|wav)$/i,'')
+      .replace(/^(?:book\s*)?0*\d{1,2}\s*[-–—:.\)]\s*/i,'').trim());
+    const no=seriesIndexFromName(t.name)||(r.from+i);
+    return{t,title,no};});
+   if(parts.some(p=>!p.title||/^(chapter|part|disc|cd|track)\b/i.test(p.title))
+    ||new Set(parts.map(p=>norm(p.title))).size<2){out.push(b);continue;}
+   for(const p of parts)out.push({...b,id:b.id+'|book'+p.no,title:p.title,
+    series:r.series,seriesNo:p.no,collectionPart:p.no,collectionOf:r.count,
+    desc:cleanDesc(b.desc),tracks:[{...p.t,label:p.title}]});
+   continue;}
+  for(let n=r.from;n<=r.to;n++)out.push({...b,id:b.id+'|book'+n,title:mk(n),
+   series:r.series,seriesNo:n,collectionPart:n,collectionOf:r.count,
+   startFraction:(n-r.from)/r.count,desc:cleanDesc(b.desc),
+   tracks:[{...b.tracks[0],label:mk(n)+' (in collection file, books '+r.from+'-'+r.to+')'}]});}
+ return out;}
 function dedupeBooks(input){
  const out=[];
- for(const raw of input){
-  const b=detectSeries({...raw,tracks:[...(raw.tracks||[])]});
+ for(const raw of expandCollections(input)){
+  const b=detectSeries({...raw,desc:cleanDesc(raw.desc),tracks:[...(raw.tracks||[])]});
   if(!b.isbn)b.isbn=extractIsbn(b.title,b.groupName,
    ...(b.tracks||[]).map(t=>t.name));
   const keep=out.find(x=>mayMergeBooks(x,b));
@@ -444,7 +495,7 @@ function applyMatch(book,c,user){
  if(c.cover&&(!book.coverManual||user)){book.coverUrl=c.cover;
   book.coverAlt=c.coverAlt||'';book.coverManual=false;book.coverMatched=true;}
  if(isbnNorm(c.isbn))book.isbn=isbnNorm(c.isbn);
- if(c.desc)book.desc=c.desc;
+ if(c.desc)book.desc=cleanDesc(c.desc);
  if(c.year)book.year=c.year;
  if(c.durationMin)book.durationMin=c.durationMin;
  if(c.candSeries&&!book.seriesManual)book.series=c.candSeries;
@@ -592,7 +643,7 @@ async function fetchCandidates(book,explicitQuery,fetchJson){
   (b.conf+sourceRank(b.source)+(b.cover?5:0)+(b.narrator?2:0)-(isJunkAuthor(b.author)?15:0))
  -(a.conf+sourceRank(a.source)+(a.cover?5:0)+(a.narrator?2:0)-(isJunkAuthor(a.author)?15:0)));
  return cand.slice(0,24);}
-return {cleanBookTitle,isJunkAuthor,pickAuthor,sourceRank,stableBookId,norm,normalizeQuery,distinctiveTokens,volumeCappedScore,localSpecifiesVolume,
+return {cleanDesc,expandCollections,cleanBookTitle,isJunkAuthor,pickAuthor,sourceRank,stableBookId,norm,normalizeQuery,distinctiveTokens,volumeCappedScore,localSpecifiesVolume,
  collapsedToSeries,editionOf,editionQueryTerms,stripAuthorFromTitle,stripQueryNoise,
  defaultQuery,narratorAfterMatch,appliedTitle,candidateKey,isCommentary,
  hardExcludeCommentary,isDerivativeWork,derivativeDownRanked,autoApplyDecision,

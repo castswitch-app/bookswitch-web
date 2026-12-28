@@ -249,7 +249,7 @@ async function openBook(b){current=b;const p=store.progress[b.id]||{};
  $('nowMeta').textContent=[b.narrator?'Narrated by '+b.narrator:'',b.edition||'',
   b.year||'',b.durationMin?Math.floor(b.durationMin/60)+'h '+(b.durationMin%60)+'m':'',
   b.conf?'match '+b.conf+'%':'',b.matchSource||''].filter(Boolean).join(' · ');
- $('nowDesc').textContent=b.desc||'';
+ $('nowDesc').textContent=Meta.cleanDesc(b.desc||'');window.scrollTo(0,0);
  const cov=$('nowCover');cov.style.backgroundImage=b.coverUrl?"url('"+b.coverUrl+"')":'';
  cov.innerHTML=b.coverUrl?'':'<span>'+(b.title||'?').charAt(0)+'</span>';
  renderTracks();await loadTrack(trackIdx,p.pos||0,false);}
@@ -263,7 +263,10 @@ function renderTracks(){const el=$('trackList');el.innerHTML='';
 async function loadTrack(i,pos,autoplay){trackIdx=i;renderTracks();
  if(demo){$('nowTrack').textContent+=' (demo — connect Premiumize to listen)';return;}
  try{audio.src=await pmResolve(current.tracks[i].id);
-  audio.addEventListener('loadedmetadata',()=>{if(pos)audio.currentTime=pos;},{once:true});
+  audio.addEventListener('loadedmetadata',()=>{
+   if(pos)audio.currentTime=pos;
+   else if(current.startFraction&&audio.duration&&!store.progress[current.id])
+    audio.currentTime=audio.duration*current.startFraction;},{once:true});
   if(autoplay)audio.play();
  }catch(e){$('nowTrack').textContent='Could not load: '+BookSwitchScan.friendlyError(e);}}
 function saveProgress(){if(!current||demo)return;const prog=store.progress;
@@ -301,7 +304,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=6').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=7').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 render();
 if(store.k&&store.folder){$('rescanBtn').hidden=false;$('status').textContent=books.length?books.length+' audiobooks (saved) — rescanning…':'';scan();}
 else if(!books.length)showSetup();
