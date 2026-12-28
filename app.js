@@ -4,9 +4,16 @@ const store={get k(){return localStorage.getItem('pm_apikey')||''},set k(v){v?lo
 get folder(){try{return JSON.parse(localStorage.getItem('pm_folder')||'null')}catch{return null}},set folder(v){localStorage.setItem('pm_folder',JSON.stringify(v))},
 get progress(){try{return JSON.parse(localStorage.getItem('progress')||'{}')}catch{return{}}},set progress(v){localStorage.setItem('progress',JSON.stringify(v))},
 get library(){try{return JSON.parse(localStorage.getItem('library')||'[]')}catch{return[]}},set library(v){localStorage.setItem('library',JSON.stringify(v))},
-get covers(){try{return JSON.parse(localStorage.getItem('covers')||'{}')}catch{return{}}},set covers(v){localStorage.setItem('covers',JSON.stringify(v))}};
+get covers(){try{return JSON.parse(localStorage.getItem('covers')||'{}')}catch{return{}}},set covers(v){localStorage.setItem('covers',JSON.stringify(v))},
+get overrides(){try{return JSON.parse(localStorage.getItem('meta_overrides')||'{}')}catch{return{}}},set overrides(v){localStorage.setItem('meta_overrides',JSON.stringify(v))},
+get metaCache(){try{return JSON.parse(localStorage.getItem('meta_cache')||'{}')}catch{return{}}},set metaCache(v){localStorage.setItem('meta_cache',JSON.stringify(v))}};
 let books=store.library,current=null,trackIdx=0,sleepAt=0,demo=false,scanning=false;
 const audio=$('audio'),linkCache=new Map();
+const Meta=window.BookSwitchMeta;
+function applyOverrides(list){const ov=store.overrides;
+ for(const b of list){const o=ov[b.id];if(o)Object.assign(b,o);}return list;}
+function tidy(list){return applyOverrides(Meta.dedupeBooks(list));}
+books=tidy(books);
 async function fetchJson(url,ms=15000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
  try{const r=await fetch(url,{signal:c.signal});return await r.json();}
  catch(e){if(e.name==='AbortError'){const x=new Error('timed out');x.code='timeout';throw x;}throw e;}
@@ -27,31 +34,143 @@ async function scan(){const f=store.folder;if(!f)return showSetup();if(scanning)
  try{const res=await BookSwitchScan.scanLibrary({rootId:f.id,rootName:f.name,concurrency:6,timeoutMs:15000,
    listFolder:async id=>(await pmApi('folder/list'+(id?'?id='+encodeURIComponent(id):''))).content||[],
    scanTreeFn:t=>BookSwitchScanner.scanTree(t),
-   onProgress:p=>{books=p.partial;render();
+   onProgress:p=>{books=tidy(p.partial);render();
      $('scantext').textContent='Scanning… '+p.folders+' folders checked, '+p.books+' books found'+(p.failed?' ('+p.failed+' folders skipped)':'');
      $('scanfill').style.width=Math.min(92,8+p.folders)+'%' ;}});
-  books=res.books;store.library=books;
+  books=tidy(res.books);store.library=books;
   $('scanfill').style.width='100%';
   $('scantext').textContent=books.length+' audiobooks · '+res.folders+' folders · '+Math.round((Date.now()-started)/1000)+'s'+(res.failed?' · '+res.failed+' folders could not be read':'');
-  $('status').textContent=books.length+' audiobooks';render();enrichCovers();
+  $('status').textContent=books.length+' audiobooks';render();enrichMeta();
   setTimeout(()=>{if(!scanning)$('scanbar').hidden=true;},4000);
  }catch(e){$('scantext').textContent='Scan stopped: '+BookSwitchScan.friendlyError(e)+(books.length?' Showing '+books.length+' books already found.':'');
   $('retryBtn').hidden=false;render();}
  finally{scanning=false;}}
 $('retryBtn').onclick=scan;
-// Covers: folder cover first (resolved lazily, parallel), then iTunes/OpenLibrary like Android matching.
-async function enrichCovers(){const cache=store.covers;let dirty=false;
- const todo=books.filter(b=>!b.coverUrl);
- await BookSwitchScan.pool(todo,4,async b=>{
-  if(cache[b.id]){b.coverUrl=cache[b.id];return;}
-  if(b.coverId&&!demo){try{b.coverUrl=await pmResolve(b.coverId);}catch{}}
-  if(!b.coverUrl){try{const q=encodeURIComponent((b.title+' '+(b.author||'')).trim());
-    const j=await fetchJson('https://itunes.apple.com/search?limit=5&country=GB&media=audiobook&term='+q,6000);
-    const hit=(j.results||[])[0];if(hit&&hit.artworkUrl100)b.coverUrl=hit.artworkUrl100.replace('100x100','600x600');}catch{}}
-  if(!b.coverUrl){try{const j=await fetchJson('https://openlibrary.org/search.json?limit=3&fields=cover_i&title='+encodeURIComponent(b.title)+(b.author?'&author='+encodeURIComponent(b.author):''),6000);
-    const hit=(j.docs||[]).find(x=>x.cover_i);if(hit)b.coverUrl='https://covers.openlibrary.org/b/id/'+hit.cover_i+'-L.jpg';}catch{}}
-  if(b.coverUrl){cache[b.id]=b.coverUrl;dirty=true;render();}});
- if(dirty){store.covers=cache;store.library=books;}}
+// Metadata: full Android matching — dedupe, series/author detection,
+// Google Books + Open Library + iTunes + Audible candidates, confidence
+// scoring, auto-apply only when safe, Fix matches queue for the rest.
+let enriching=false;
+function saveOverride(b){const ov=store.overrides;
+ ov[b.id]={title:b.title,author:b.author,series:b.series,seriesNo:b.seriesNo,
+  narrator:b.narrator||'',edition:b.edition||'',desc:b.desc||'',isbn:b.isbn||'',
+  year:b.year||0,durationMin:b.durationMin||0,coverUrl:b.coverUrl||'',
+  coverManual:!!b.coverManual,conf:b.conf||0,userConfirmed:!!b.userConfirmed,
+  matchedAuto:!!b.matchedAuto,matchSource:b.matchSource||'',matchWhy:b.matchWhy||'',
+  titleManual:!!b.titleManual,authorManual:!!b.authorManual,seriesManual:!!b.seriesManual};
+ store.overrides=ov;}
+async function coverOk(url){if(!url)return false;
+ return new Promise(res=>{const im=new Image();const t=setTimeout(()=>res(false),5000);
+  im.onload=()=>{clearTimeout(t);res(im.naturalWidth>=80&&im.naturalHeight>=80);};
+  im.onerror=()=>{clearTimeout(t);res(false);};im.src=url;});}
+async function enrichMeta(force){if(enriching||demo)return;enriching=true;
+ try{const cache=store.metaCache;
+  const todo=books.filter(b=>force||Meta.needsBetterMatch(b)||!b.coverUrl);
+  let done=0;
+  await BookSwitchScan.pool(todo,4,async b=>{
+   if(b.coverId&&!b.coverUrl){try{b.coverUrl=await pmResolve(b.coverId);}catch{}}
+   if(!force&&!Meta.needsBetterMatch(b)){done++;return;}
+   const key=b.id+'|'+Meta.norm(b.title);
+   let cand=(!force&&cache[key])||null;
+   if(!cand){try{cand=await Meta.fetchCandidates(b,null,fetchJson);}catch{cand=[];}
+    if(cand.length){cache[key]=cand.slice(0,10);store.metaCache=cache;}}
+   if(cand.length&&Meta.autoApplySafe(b,cand)){
+    const prevCover=b.coverUrl,prevManual=b.coverManual;
+    Meta.applyMatch(b,cand[0],false);
+    if(b.coverUrl&&!(await coverOk(b.coverUrl))){
+     // tiny/blank fetched cover: fall back to next valid candidate cover
+     let fixed=false;
+     for(const c of cand.slice(1,9)){if(c.cover&&await coverOk(c.cover)){
+      b.coverUrl=c.cover;fixed=true;break;}}
+     if(!fixed){b.coverUrl=prevManual?prevCover:'';}}
+    saveOverride(b);
+   }else if(cand.length){b.suggest=cand[0];}
+   if(!b.coverUrl&&cand.length){
+    for(const c of cand.slice(0,8)){if(c.cover&&c.conf>=60&&await coverOk(c.cover)){
+     b.coverUrl=c.cover;break;}}}
+   done++;render();
+   $('status').textContent=books.length+' audiobooks · matching '+done+'/'+todo.length;});
+  store.library=books;render();
+  const need=books.filter(b=>Meta.needsBetterMatch(b)).length;
+  $('status').textContent=books.length+' audiobooks'+(need?' · '+need+' need a better match':' · all matched');
+ }finally{enriching=false;}}
+$('refreshMetaBtn').onclick=()=>{localStorage.removeItem('meta_cache');enrichMeta(true);};
+// Fix matches queue (Android batchFixMatches): one book at a time,
+// candidates with confidence + why, manual search, choose cover, edit.
+let fixQueue=[],fixIdx=0,fixBook=null,fixCand=[];
+function updateFixBtn(){const need=books.filter(b=>Meta.needsBetterMatch(b)).length;
+ $('fixBtn').hidden=!books.length;$('refreshMetaBtn').hidden=!books.length;
+ $('fixBtn').textContent=need?'Fix matches ('+need+')':'Fix matches';}
+function openFix(queue){fixQueue=queue;fixIdx=0;$('fixModal').hidden=false;fixStep();}
+function fixStep(){while(fixIdx<fixQueue.length&&!Meta.needsBetterMatch(fixQueue[fixIdx])
+   &&fixQueue.length>1)fixIdx++;
+ if(fixIdx>=fixQueue.length){$('fixModal').hidden=true;render();updateFixBtn();return;}
+ fixBook=fixQueue[fixIdx];$('editBox').hidden=true;
+ $('fixTitle').textContent='Fix matches — '+(fixIdx+1)+' of '+fixQueue.length;
+ $('fixSub').textContent=fixBook.title+' · '+(fixBook.author||'Unknown author')
+  +(fixBook.series?' · '+fixBook.series+(fixBook.seriesNo?' Book '+fixBook.seriesNo:''):'')
+  +(fixBook.conf?' · match '+fixBook.conf+'%':'');
+ $('fixQuery').value=Meta.defaultQuery(fixBook.title,
+  Meta.stripQueryNoise(fixBook.title,fixBook.author),
+  Meta.isBadAuthor(fixBook.author)?'':fixBook.author,false,fixBook.series);
+ fixSearch();}
+async function fixSearch(){const q=$('fixQuery').value.trim();
+ $('fixStatus').textContent='Searching Google Books / Open Library / iTunes / Audible…';
+ $('fixResults').innerHTML='';
+ const isDefault=q===Meta.defaultQuery(fixBook.title,
+  Meta.stripQueryNoise(fixBook.title,fixBook.author),
+  Meta.isBadAuthor(fixBook.author)?'':fixBook.author,false,fixBook.series);
+ try{fixCand=await Meta.fetchCandidates(fixBook,isDefault?null:q,fetchJson);}
+ catch(e){fixCand=[];$('fixStatus').textContent='Search failed — check connection and retry.';return;}
+ $('fixStatus').textContent=fixCand.length?fixCand.length+' matches — tap the right one'
+  :'No matches found — edit keywords and search again.';
+ const el=$('fixResults');
+ for(const c of fixCand.slice(0,12)){const b=document.createElement('button');b.className='cand';
+  b.innerHTML=(c.cover?'<img alt="">':'<img alt="">')+'<span><span class="conf"></span> <strong></strong><small></small></span>';
+  if(c.cover)b.querySelector('img').src=c.cover;
+  b.querySelector('.conf').textContent=c.conf+'%';
+  b.querySelector('strong').textContent=c.title;
+  b.querySelector('small').textContent=[c.author,c.year||'',
+   Meta.editionOf(c.title,c.subtitle),c.narrator?'narrated by '+c.narrator:'',
+   c.seriesNo?'Book '+c.seriesNo:'',c.source,c.why].filter(Boolean).join(' · ');
+  b.onclick=async()=>{Meta.applyMatch(fixBook,c,true);
+   if(fixBook.coverUrl&&!(await coverOk(fixBook.coverUrl)))fixBook.coverUrl='';
+   saveOverride(fixBook);books=tidy(books);store.library=books;
+   fixIdx++;render();updateFixBtn();fixStep();};
+  el.appendChild(b);}}
+$('fixBtn').onclick=()=>{const q=books.filter(b=>Meta.needsBetterMatch(b));
+ openFix(q.length?q:[...books]);};
+$('fixOneBtn').onclick=()=>{if(current)openFix([current]);};
+$('fixClose').onclick=()=>{$('fixModal').hidden=true;render();updateFixBtn();};
+$('fixSkip').onclick=()=>{fixIdx++;fixStep();};
+$('fixSearchBtn').onclick=fixSearch;
+$('fixQuery').addEventListener('keydown',e=>{if(e.key==='Enter')fixSearch();});
+$('fixCoverBtn').onclick=()=>{const el=$('fixResults');el.innerHTML='';
+ const grid=document.createElement('div');grid.className='covergrid';
+ const seen=new Set();
+ for(const c of fixCand){if(!c.cover||seen.has(c.cover))continue;seen.add(c.cover);
+  const b=document.createElement('button');
+  b.innerHTML='<img alt=""><small></small>';b.querySelector('img').src=c.cover;
+  b.querySelector('small').textContent=c.conf+'% · '+c.source;
+  b.onclick=()=>{fixBook.coverUrl=c.cover;fixBook.coverManual=true;
+   saveOverride(fixBook);store.library=books;render();
+   $('fixStatus').textContent='Cover saved.';};
+  grid.appendChild(b);}
+ el.appendChild(grid);
+ $('fixStatus').textContent=seen.size?'Tap a cover to use it':'No covers in these results — search first.';};
+function showEdit(b){fixBook=b;$('fixModal').hidden=false;$('editBox').hidden=false;
+ $('fixTitle').textContent='Edit title/author';$('fixSub').textContent=b.title;
+ $('editTitle').value=b.title;$('editAuthor').value=b.author||'';
+ $('editSeries').value=b.series||'';$('editNo').value=b.seriesNo||'';}
+$('fixEditBtn').onclick=()=>showEdit(fixBook);
+$('editBtn').onclick=()=>{if(current)showEdit(current);};
+$('editSave').onclick=()=>{const b=fixBook;if(!b)return;
+ b.title=$('editTitle').value.trim()||b.title;b.titleManual=true;
+ b.author=$('editAuthor').value.trim();b.authorManual=true;
+ b.series=$('editSeries').value.trim();b.seriesNo=parseFloat($('editNo').value)||0;
+ b.seriesManual=true;b.userConfirmed=true;b.conf=Math.max(90,b.conf||0);
+ saveOverride(b);books=tidy(books);store.library=books;render();updateFixBtn();
+ $('editBox').hidden=true;$('fixStatus').textContent='Saved.';
+ if(current===b)openBook(b);};
 // Folder picker
 let pickStack=[{id:'',name:'Premiumize'}];
 async function showPicker(){$('folderPicker').hidden=false;const cur=pickStack[pickStack.length-1];
@@ -82,7 +201,7 @@ function card(b){const p=store.progress[b.id];const el=document.createElement('b
  else cov.innerHTML='<span>'+(b.title||'?').trim().charAt(0).toUpperCase()+'</span>';
  el.querySelector('h3').textContent=b.title;
  el.querySelector('.au').textContent=b.author||'Unknown author';
- el.querySelector('.badge').textContent=(b.seriesNo?'Book '+b.seriesNo+' · ':'')+b.tracks.length+' chapter'+(b.tracks.length===1?'':'s');
+ el.querySelector('.badge').textContent=(b.seriesNo?'Book '+b.seriesNo+' · ':'')+b.tracks.length+' chapter'+(b.tracks.length===1?'':'s')+(b.narrator?' · '+b.narrator.split(',')[0]:'');
  el.onclick=()=>openBook(b);return el;}
 function render(){const q=$('search').value.trim().toLowerCase();
  const list=books.filter(b=>!q||(b.title+' '+b.author+' '+b.series).toLowerCase().includes(q));
@@ -97,6 +216,7 @@ function render(){const q=$('search').value.trim().toLowerCase();
  for(const [name,items] of shelves){items.sort((a,b)=>(a.seriesNo||0)-(b.seriesNo||0)||a.title.localeCompare(b.title));
   const h=document.createElement('h2');h.className='shelf';h.textContent=name;grid.appendChild(h);
   const g=document.createElement('div');g.className='grid';items.forEach(b=>g.appendChild(card(b)));grid.appendChild(g);}
+ updateFixBtn();
  if(!list.length)grid.innerHTML='<p class="empty">No audiobooks yet. Grown-ups: connect Premiumize and pick the audiobooks folder.</p>';}
 $('search').oninput=render;
 // Player + mini-player
@@ -104,7 +224,11 @@ async function openBook(b){current=b;const p=store.progress[b.id]||{};
  trackIdx=Math.min(p.track||0,b.tracks.length-1);
  $('library').hidden=true;$('player').hidden=false;$('mini').hidden=true;
  $('nowTitle').textContent=b.title;
- $('nowAuthor').textContent=(b.author||'')+(b.series?' · '+b.series+(b.seriesNo?' Book '+b.seriesNo:''):'');
+ $('nowAuthor').textContent=(b.author||'Unknown author')+(b.series?' · '+b.series+(b.seriesNo?' Book '+b.seriesNo:''):'');
+ $('nowMeta').textContent=[b.narrator?'Narrated by '+b.narrator:'',b.edition||'',
+  b.year||'',b.durationMin?Math.floor(b.durationMin/60)+'h '+(b.durationMin%60)+'m':'',
+  b.conf?'match '+b.conf+'%':'',b.matchSource||''].filter(Boolean).join(' · ');
+ $('nowDesc').textContent=b.desc||'';
  const cov=$('nowCover');cov.style.backgroundImage=b.coverUrl?"url('"+b.coverUrl+"')":'';
  cov.innerHTML=b.coverUrl?'':'<span>'+(b.title||'?').charAt(0)+'</span>';
  renderTracks();await loadTrack(trackIdx,p.pos||0,false);}
@@ -155,8 +279,9 @@ $('demoBtn').onclick=()=>{demo=true;
   F('J K Rowling - Harry Potter',[F("Book 01 - Philosopher's Stone",[f('01 - Chapter 1.mp3'),f('02 - Chapter 2.mp3')]),
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
- $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';render();enrichCovers();};
+ $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 render();
 if(store.k&&store.folder){$('rescanBtn').hidden=false;$('status').textContent=books.length?books.length+' audiobooks (saved) — rescanning…':'';scan();}
 else if(!books.length)showSetup();
+if(books.length&&store.k)enrichMeta();

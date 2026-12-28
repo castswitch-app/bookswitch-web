@@ -3,7 +3,7 @@
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#000000">
 <link rel="stylesheet" href="styles.css"></head><body>
 <header><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zm0 0a2 2 0 0 0 2 2h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><div><h1>BookSwitch</h1><p>Audiobooks</p></div></div>
-<div class="headbtns"><button id="rescanBtn" class="chip" hidden>Rescan</button><button id="settingsBtn" class="chip">Grown-ups</button></div></header>
+<div class="headbtns"><button id="fixBtn" class="chip" hidden>Fix matches</button><button id="refreshMetaBtn" class="chip" hidden>Refresh metadata</button><button id="rescanBtn" class="chip" hidden>Rescan</button><button id="settingsBtn" class="chip">Grown-ups</button></div></header>
 <section id="setup" class="panel" hidden><h2>Connect Premiumize</h2>
 <p>Enter the Premiumize API key / PIN. Stored only in this browser.</p>
 <label>API key / PIN <input id="apikey" type="password" autocomplete="off"></label>
@@ -17,7 +17,7 @@
 <section id="continueWrap" hidden><h2 class="shelf">Continue listening</h2><div id="continueRow" class="row"></div></section>
 <div id="grid"></div></main>
 <section id="player" hidden><button id="backBtn" class="chip">All books</button>
-<div class="now"><div id="nowCover" class="cover big-cover"></div><div><h2 id="nowTitle"></h2><p id="nowAuthor"></p><p id="nowTrack"></p></div></div>
+<div class="now"><div id="nowCover" class="cover big-cover"></div><div><h2 id="nowTitle"></h2><p id="nowAuthor"></p><p id="nowMeta"></p><p id="nowDesc"></p><p id="nowTrack"></p><div class="controls sub"><button id="fixOneBtn" class="chip">Fix match &amp; cover</button><button id="editBtn" class="chip">Edit title/author</button></div></div></div>
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
 <div class="times"><span id="elapsed">0:00</span><span id="remaining"></span></div>
 <div class="controls">
@@ -30,5 +30,11 @@
 <h3>Chapters</h3><div id="trackList"></div></section>
 <div id="mini" hidden><div id="miniCover" class="cover mini-cover"></div><div class="mini-meta"><strong id="miniTitle"></strong><span id="miniTrack"></span></div>
 <button id="miniPlay" class="ctl play small" aria-label="Play or pause"></button></div>
+<div id="fixModal" hidden><div class="fixbox"><div class="fixhead"><h2 id="fixTitle">Fix matches</h2><button id="fixClose" class="chip">Close</button></div>
+<p id="fixSub"></p><div class="fixsearch"><input id="fixQuery" type="search" placeholder="Search title / author / keywords"><button id="fixSearchBtn" class="primary">Search</button></div>
+<p id="fixStatus" role="status"></p><div id="fixResults"></div>
+<div class="fixfoot"><button id="fixSkip" class="chip">Skip</button><button id="fixCoverBtn" class="chip">Choose cover</button><button id="fixEditBtn" class="chip">Edit title/author</button></div>
+<div id="editBox" hidden><label>Title <input id="editTitle"></label><label>Author <input id="editAuthor"></label><label>Series <input id="editSeries"></label><label>Book number <input id="editNo" type="number" step="0.5"></label><button id="editSave" class="primary big">Save</button></div>
+</div></div>
 <audio id="audio" preload="metadata"></audio>
-<script src="scanner.js"></script><script src="scanflow.js"></script><script src="app.js"></script></body></html>
+<script src="scanner.js"></script><script src="meta.js"></script><script src="scanflow.js"></script><script src="app.js"></script></body></html>

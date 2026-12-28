@@ -34,3 +34,18 @@ h1{margin:0;font-size:26px;letter-spacing:-.02em}.brand p{margin:0;color:var(--a
 #mini{position:fixed;left:18px;right:18px;bottom:16px;background:#191919;border:1px solid var(--line);border-radius:18px;display:flex;gap:14px;align-items:center;padding:10px 14px;box-shadow:0 16px 40px rgba(0,0,0,.6);z-index:9}
 .mini-cover{width:52px}.mini-meta{flex:1;display:grid}.mini-meta span{color:var(--mut);font-size:13px}
 @media(max-width:700px){body{padding:0 16px 110px}.now{flex-direction:column;align-items:flex-start}.big-cover{width:190px}.grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
+
+#fixBtn{background:var(--acc);color:#000;border:0;font-weight:800}
+#nowDesc{max-width:720px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#fixModal{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
+#fixModal[hidden]{display:none}.fixbox{background:#18181b;border:1px solid var(--line);border-radius:20px;padding:22px;width:min(860px,100%)}
+.fixhead{display:flex;justify-content:space-between;align-items:center}.fixhead h2{margin:0}
+#fixSub{color:var(--mut)}.fixsearch{display:flex;gap:10px}.fixsearch input{flex:1;padding:14px;border-radius:12px;border:1px solid var(--line);background:#000;color:#fff;font-size:16px}
+#fixResults{display:grid;gap:10px;margin:14px 0}.cand{display:flex;gap:14px;align-items:center;text-align:left;background:var(--card);color:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;cursor:pointer;width:100%}
+.cand:hover{border-color:var(--acc)}.cand img{width:54px;height:76px;object-fit:cover;border-radius:8px;background:#222}
+.cand .conf{color:var(--acc);font-weight:800}.cand small{color:var(--mut);display:block;line-height:1.35}
+.fixfoot{display:flex;gap:10px;flex-wrap:wrap}#editBox{display:grid;gap:8px;margin-top:16px}
+#editBox input{width:100%;padding:12px;border-radius:10px;border:1px solid var(--line);background:#000;color:#fff}
+.covergrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:12px}
+.covergrid button{background:var(--card);border:1px solid var(--line);border-radius:12px;color:#fff;cursor:pointer;padding:8px}
+.covergrid img{width:100%;aspect-ratio:.72;object-fit:cover;border-radius:8px}
