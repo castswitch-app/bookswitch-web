@@ -722,7 +722,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=13').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=14').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 render();loadOfflineIndex();
 (function restoreLast(){const cont=Playback.continueList(books,store.listeningProgress,1);
  if(cont.length){current=cont[0];

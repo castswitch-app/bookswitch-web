@@ -213,3 +213,91 @@ padding:12px 22px;font-size:17px;font-weight:800;cursor:pointer;min-height:52px}
 background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}
 .custom-link-row span{overflow-wrap:anywhere;font-size:14px}
 @media(max-width:700px){.dpill{flex:1;padding:12px 10px}.discover-detail{gap:18px}}
+
+/* v14: mobile phone layout (<=700px). Chromebook/desktop unchanged. */
+@media(max-width:700px){
+body{padding:0 12px 96px}
+header{min-height:0;padding:8px 0 6px;gap:6px;row-gap:6px;align-items:center}
+.brand{flex:1 1 auto;gap:8px;min-width:0}
+.brand img,.brand svg{width:34px;height:34px;border-radius:8px}
+h1{font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand p{font-size:10px;letter-spacing:.12em}
+/* actions: one slim scrollable row under brand, never half the screen */
+.headbtns{flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;
+gap:6px;padding-bottom:2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.headbtns::-webkit-scrollbar{display:none}
+.headbtns .chip{padding:5px 10px;font-size:12.5px;min-height:32px;flex:none}
+.headbtns .iconchip{width:32px;height:32px;min-height:32px}
+.headbtns .iconchip svg{width:17px;height:17px}
+html{scroll-padding-top:92px}
+.toolbar{gap:8px;margin:6px 0 10px}
+#search{flex:1 1 100%;max-width:none;padding:10px 14px;font-size:16px}
+#status{font-size:13px}
+#browseTabs{flex-wrap:nowrap;gap:6px;margin:0 0 4px}
+.btab{flex:1 1 0;min-width:0;min-height:40px;padding:8px 4px;font-size:14.5px;border-width:1.5px}
+.shelf{font-size:18px;margin:18px 0 10px}
+.detail-title{font-size:24px;margin:12px 0 4px}
+.detail-sub{font-size:14.5px}
+.big-back{min-height:40px;font-size:14.5px;padding:8px 16px;margin-top:4px}
+/* book cards: 2-column grid everywhere */
+.grid,.discover-grid,.browse-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{padding:8px 8px 14px;border-radius:14px}
+.card:hover{transform:none}
+.card .cover{aspect-ratio:1}
+.discover-card .cover{aspect-ratio:1}
+.card h3{font-size:13.5px;margin:8px 1px 2px}
+.card p{font-size:12px}
+.badge{font-size:11px;padding:2px 7px}
+.row{grid-auto-columns:138px;gap:12px}
+.bcard{min-height:0}
+.stack{height:104px;margin:0 2px 2px}
+.stack-cover{width:82px;height:104px}
+.stack-cover.s1{left:36px}.stack-cover.s2{left:72px}
+/* Discover categories: horizontal scroll chips, not huge circles */
+.discover-pills{flex-wrap:nowrap;overflow-x:auto;gap:7px;margin:10px -12px 2px;
+padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.discover-pills::-webkit-scrollbar{display:none}
+.dpill{flex:none;padding:7px 14px;font-size:14px;min-height:36px;border-width:1.5px}
+.discover-shelf-head{gap:8px;margin-top:2px}
+.discover-shelf-head .shelf{margin:8px 0 6px}
+.discover-blurb{font-size:13.5px;flex:1 1 100%}
+.discover-shelf-head .chip{margin-left:0}
+/* Detail: stacked full width, cover capped, text full width */
+.discover-detail{flex-direction:column;gap:14px;margin:14px 0;flex-wrap:nowrap}
+.discover-detail .big-cover{width:min(62vw,230px);max-height:260px;margin:0 auto}
+.discover-detail .now-info{width:100%;flex:none}
+.discover-desc{max-width:none;font-size:15.5px;line-height:1.5}
+.discover-actions{gap:8px;margin:12px 0}
+.discover-actions .primary.big{min-height:48px;font-size:16px;padding:12px 18px}
+.badge.big-badge{font-size:12.5px}
+/* Player detail stacked too */
+#player{min-height:0;padding-top:4px;scroll-margin-top:92px}
+.now{flex-direction:column;gap:12px;margin:10px 0 4px;align-items:stretch}
+.now .big-cover{width:min(54vw,200px);max-height:220px;margin:0 auto}
+.now-info{width:100%}
+.now h2{font-size:23px}
+.now-author{font-size:16px}.now p{font-size:14.5px}
+#nowDesc{max-width:none}
+.now-actions{gap:6px}
+.chapter-head{gap:8px}
+.chapter-head .chapterfind{min-width:0;flex:1 1 100%}
+#chapterSearch{padding:10px 14px;font-size:16px;min-height:44px}
+#trackList{min-height:300px;max-height:52vh;padding-bottom:96px}
+.track{padding:10px 12px;font-size:15px;min-height:48px}
+/* player controls fit phone width */
+.player-bar{margin:0 -12px;padding:6px 12px 10px}
+.seekrow{gap:8px}.seekrow span{min-width:40px;font-size:13px}
+.main-controls{gap:8px;flex-wrap:wrap}
+.ctl{width:48px;height:48px}.ctl svg{width:24px;height:24px}
+.ctl.wide{padding:0 13px;font-size:15px}
+.ctl.play{width:64px;height:64px}
+.bar-sub{margin-left:0;gap:6px;flex:1 1 100%;justify-content:center}
+#mini{left:8px;right:8px;bottom:8px;padding:8px 10px;gap:10px}
+.mini-cover{width:42px}.ctl.play.small{width:48px;height:48px}
+.panel{padding:16px;border-radius:16px}
+#fixModal{padding:12px 8px}.fixbox{padding:16px}
+.cand{gap:10px}.fixsearch{flex-wrap:wrap}
+.chapter-hit{padding:12px 14px;font-size:15px;min-height:52px}
+}
+@media(max-width:380px){.btab{font-size:13.5px}h1{font-size:17.5px}
+.grid,.discover-grid,.browse-grid{gap:10px}}
