@@ -11,6 +11,59 @@
   const kindFromName = n => !n ? null : AUDIO.test(n.split('?')[0]) ? 'audio' : null;
   const isImage = n => !!n && IMAGE.test(n);
 
+  // Folders named solely with a timestamp/date, e.g. a Premiumize
+  // transfer folder "2026-12-13 09 05 44" — never a book/series/author.
+  function isTimestampFolder(name) {
+    if (!name) return false;
+    const x = base(name).trim();
+    if (/^(19|20)\d\d[-_./ ]?(0[1-9]|1[0-2])[-_./ ]?([0-2]\d|3[01])$/.test(x)) return true;
+    if (/^(19|20)\d\d[-_./ ]?(0[1-9]|1[0-2])[-_./ ]?([0-2]\d|3[01])[ _T-]+([01]\d|2[0-3])[:_.\- ]?[0-5]\d([:_.\- ]?[0-5]\d)?$/.test(x)) return true;
+    if (/^([0-2]\d|3[01])[-_./ ](0[1-9]|1[0-2])[-_./ ](19|20)\d\d([ _-]+([01]\d|2[0-3])[:_.\- ]?[0-5]\d([:_.\- ]?[0-5]\d)?)?$/.test(x)) return true;
+    if (/^(19|20)\d{2}(0[1-9]|1[0-2])([0-2]\d|3[01])([_-]?([01]\d|2[0-3])[0-5]\d[0-5]\d)?$/.test(x)) return true;
+    return false;
+  }
+  // Strip leading chapter numbering ("1. ", "01 - ", repeated) so a
+  // label never reads "1. 1. Harry Potter...". Keeps "Chapter 1" and
+  // quantity titles like "12 Years a Slave".
+  function cleanChapterLabel(name) {
+    let x = base(name);
+    for (let i = 0; i < 3; i++) {
+      const m = x.match(/^0*(\d{1,3})\s*[-–—:.\u0029]\s*(.+)$/);
+      if (!m) break;
+      const rest = m[2].trim();
+      if (rest.length < 2) break;
+      if (QUANTITY.has(rest.split(/\s+/)[0].toLowerCase())) break;
+      x = rest;
+    }
+    // "01 Chapter One" style (zero-padded, no separator)
+    x = x.replace(/^0\d{1,2}\s+(?=[A-Za-z])/, '');
+    return x.replace(/\s+/g, ' ').trim() || base(name);
+  }
+  function hasAudioDescendant(node) {
+    if (!node) return false;
+    for (const c of node.children || []) {
+      if (c.type === 'folder') { if (hasAudioDescendant(c)) return true; }
+      else if (kindFromName(c.name)) return true;
+    }
+    return false;
+  }
+  // Drop timestamp folders and folders with zero playable audio
+  // (e.g. an empty "Books" subfolder) before grouping, so they can
+  // never become books or skew sibling/series evidence. The root
+  // the user picked is never pruned.
+  function pruneTree(node) {
+    if (!node || node.type !== 'folder') return node;
+    const children = [];
+    for (const c of node.children || []) {
+      if (c.type === 'folder') {
+        if (isTimestampFolder(c.name)) continue;
+        if (!hasAudioDescendant(c)) continue;
+        children.push(pruneTree(c));
+      } else children.push(c);
+    }
+    return { ...node, children };
+  }
+
   function base(n) {
     if (!n) return '';
     return n.trim().replace(/_/g, ' ')
@@ -393,7 +446,8 @@
   // Scan a nested tree: {name, type:'folder'|'file', id, children[]}
   // Mirrors pmWalk: depth cap 7, direct-audio detection, sibling folders,
   // loose-collection note, cover images in leaf folder.
-  function scanTree(rootNode) {
+  function scanTree(rawRoot) {
+    const rootNode = pruneTree(rawRoot);
     const items = [], looseGroups = new Set(), covers = new Map(), pendingAuthor = new Map();
     function walk(node, depth, groupName, groupKey, seriesName) {
       if (depth > 7) return;
@@ -462,8 +516,9 @@
         seriesNo: seriesNo || 0, groupName: b.groupName || '',
         coverId: cover ? (cover.id || cover.name) : '', coverName: cover ? cover.name : '',
         tracks: b.tracks.map(t => ({ id: t.id, name: t.name,
-          label: chapterFileParts(t.name) ? (chapterFileParts(t.name)[2] || 'Chapter ' + chapterFileParts(t.name)[1])
-                 : base(t.name) }))
+          label: chapterFileParts(t.name)
+            ? cleanChapterLabel(chapterFileParts(t.name)[2] || 'Chapter ' + chapterFileParts(t.name)[1])
+            : cleanChapterLabel(t.name) }))
       });
     }
     const expanded = out.flatMap(expandCollectionBook);
@@ -477,5 +532,6 @@
     isNumberedBookFolder, personLike, stripEditionTags, parentSeriesAuthor,
     parseAuthorTitle, isTrackFileName, isNonBookTrackName, chapterDominated,
     isLooseCollectionFiles, isLooseSeriesFile, seriesCodeTitle, seriesIndexFromName,
-    childContext, scanTree, kindFromName, isImage, collectionRange, expandCollectionBook };
+    childContext, scanTree, kindFromName, isImage, collectionRange, expandCollectionBook,
+    isTimestampFolder, cleanChapterLabel, hasAudioDescendant, pruneTree };
 });

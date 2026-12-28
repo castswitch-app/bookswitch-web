@@ -5,7 +5,7 @@ function withTimeout(promise,ms,label){return Promise.race([promise,new Promise(
 async function pool(items,limit,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){const k=i++;out[k]=await fn(items[k],k);}}));return out;}
 // listFolder(id)->content[] ; scanTreeFn(tree)->books ; onProgress({folders,books,partial})
 async function scanLibrary(opts){
- const {rootId,rootName,listFolder,scanTreeFn,onProgress,concurrency=6,timeoutMs=15000,maxDepth=7,deadlineMs=90000}=opts;
+ const {rootId,rootName,listFolder,scanTreeFn,onProgress,concurrency=6,timeoutMs=15000,maxDepth=7,deadlineMs=90000,skipFolder}=opts;
  const deadline=Date.now()+deadlineMs;let timedOut=false;
  if(onProgress)onProgress({folders:0,books:0,partial:[],failed:0,started:true});
  const cache=new Map();let folders=0,failed=0;const errors=[];
@@ -18,13 +18,13 @@ async function scanLibrary(opts){
   folders++;const node={name,type:'folder',id:id||'root',children:[]};
   const subs=[];
   for(const x of content||[]){if(!x.id||!x.name)continue;
-   if(x.type==='folder'){if(depth<maxDepth)subs.push(x);}
+   if(x.type==='folder'){if(depth<maxDepth&&!(skipFolder&&skipFolder(x.name)))subs.push(x);}
    else node.children.push({name:x.name,type:'file',id:x.id});}
   const childTrees=await pool(subs,concurrency,x=>tree(x.id,x.name,depth+1));
   node.children.push(...childTrees);return node;}
  // Partial: scan each top-level child as it completes, render immediately.
  const rootContent=await list(rootId);folders++;
- const topFolders=(rootContent||[]).filter(x=>x.type==='folder'&&x.id&&x.name);
+ const topFolders=(rootContent||[]).filter(x=>x.type==='folder'&&x.id&&x.name&&!(skipFolder&&skipFolder(x.name)));
  const topFiles=(rootContent||[]).filter(x=>x.type!=='folder'&&x.id&&x.name)
    .map(x=>({name:x.name,type:'file',id:x.id}));
  let books=[];
