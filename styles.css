@@ -187,3 +187,29 @@ scroll-behavior:smooth;overscroll-behavior:contain;
 .track.current{border:2px solid var(--acc);box-shadow:0 0 0 2px var(--line) inset}
 .player-bar{position:sticky;bottom:0}
 @media(max-height:760px){.big-cover{width:130px}#trackList{min-height:360px;max-height:58vh}}
+
+/* v13: Discover for children & teens + grown-ups custom links */
+.discover-head .detail-title{margin-top:10px}
+.discover-pills{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
+.dpill{background:var(--card2);color:var(--text);border:2px solid var(--line);border-radius:999px;
+padding:12px 22px;font-size:17px;font-weight:800;cursor:pointer;min-height:52px}
+.dpill:hover{border-color:var(--acc)}
+.dpill[aria-pressed="true"]{background:var(--acc);color:var(--on-acc);border-color:var(--acc)}
+.discover-shelf-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.discover-shelf-head .shelf{margin:14px 0 10px}
+.discover-blurb{color:var(--mut);font-weight:600;font-size:16px}
+.discover-shelf-head .chip{margin-left:auto}
+.discover-grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+.discover-card .cover{aspect-ratio:.86}
+.badge.owned{background:rgba(46,160,67,.22);color:#1e7a34}
+.badge.big-badge{font-size:14px;padding:5px 14px;margin:6px 0}
+.discover-detail{display:flex;gap:28px;align-items:flex-start;margin:20px 0;flex-wrap:wrap}
+.discover-detail .big-cover{width:clamp(190px,30vh,260px)}
+.discover-desc{max-width:720px;line-height:1.55;font-size:17px;color:var(--text)}
+.discover-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:16px 0}
+.discover-link{text-decoration:none;display:inline-flex;align-items:center}
+.discover-note{color:var(--mut);font-weight:600}
+.custom-link-row{display:flex;gap:12px;align-items:center;justify-content:space-between;
+background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:8px 0}
+.custom-link-row span{overflow-wrap:anywhere;font-size:14px}
+@media(max-width:700px){.dpill{flex:1;padding:12px 10px}.discover-detail{gap:18px}}
