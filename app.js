@@ -6,12 +6,17 @@ get progress(){try{return JSON.parse(localStorage.getItem('progress')||'{}')}cat
 get library(){try{return JSON.parse(localStorage.getItem('library')||'[]')}catch{return[]}},set library(v){localStorage.setItem('library',JSON.stringify(v))},
 get covers(){try{return JSON.parse(localStorage.getItem('covers')||'{}')}catch{return{}}},set covers(v){localStorage.setItem('covers',JSON.stringify(v))},
 get overrides(){try{return JSON.parse(localStorage.getItem('meta_overrides')||'{}')}catch{return{}}},set overrides(v){localStorage.setItem('meta_overrides',JSON.stringify(v))},
-get metaCache(){try{return JSON.parse(localStorage.getItem('meta_cache')||'{}')}catch{return{}}},set metaCache(v){localStorage.setItem('meta_cache',JSON.stringify(v))}};
+get metaCache(){try{return JSON.parse(localStorage.getItem('meta_cache')||'{}')}catch{return{}}},set metaCache(v){localStorage.setItem('meta_cache',JSON.stringify(v))},
+get coverOverrides(){try{return JSON.parse(localStorage.getItem('cover_overrides')||'{}')}catch{return{}}},set coverOverrides(v){localStorage.setItem('cover_overrides',JSON.stringify(v))}};
 let books=(window.BookSwitchScan?BookSwitchScan.normalizeLibrary(store.library):store.library),current=null,trackIdx=0,sleepAt=0,demo=false,scanning=false;
 const audio=$('audio'),linkCache=new Map();
 const Meta=window.BookSwitchMeta;
+function applyCoverOverrides(list){const cov=store.coverOverrides;
+ for(const b of list){const url=cov[Meta.stableBookId(b)]||cov[b.id];
+  if(url){b.coverUrl=url;b.coverManual=true;}}return list;}
 function applyOverrides(list){const ov=store.overrides;
- for(const b of list){const o=ov[b.id];if(o)Object.assign(b,o);}return list;}
+ for(const b of list){const o=ov[b.id]||ov[Meta.stableBookId(b)];if(o)Object.assign(b,o);}
+ return applyCoverOverrides(list);}
 function tidy(list){return applyOverrides(Meta.dedupeBooks(list));}
 try{books=tidy(books);}catch(e){console.warn('tidy saved library',e);}
 const savedBooks=books.slice();
@@ -67,7 +72,9 @@ function saveOverride(b){const ov=store.overrides;
   coverManual:!!b.coverManual,conf:b.conf||0,userConfirmed:!!b.userConfirmed,
   matchedAuto:!!b.matchedAuto,matchSource:b.matchSource||'',matchWhy:b.matchWhy||'',
   titleManual:!!b.titleManual,authorManual:!!b.authorManual,seriesManual:!!b.seriesManual};
- store.overrides=ov;}
+ store.overrides=ov;ov[Meta.stableBookId(b)]=ov[b.id];store.overrides=ov;
+ if(b.coverManual&&b.coverUrl){const cov=store.coverOverrides;
+  cov[Meta.stableBookId(b)]=b.coverUrl;cov[b.id]=b.coverUrl;store.coverOverrides=cov;}}
 async function coverOk(url){if(!url)return false;
  return new Promise(res=>{const im=new Image();const t=setTimeout(()=>res(false),5000);
   im.onload=()=>{clearTimeout(t);res(im.naturalWidth>=80&&im.naturalHeight>=80);};
@@ -91,9 +98,10 @@ async function enrichMeta(force){if(enriching||demo)return;enriching=true;
      let fixed=false;
      for(const c of cand.slice(1,9)){if(c.cover&&await coverOk(c.cover)){
       b.coverUrl=c.cover;fixed=true;break;}}
-     if(!fixed){b.coverUrl=prevManual?prevCover:'';}}
+     if(!fixed){b.coverUrl=prevCover;if(prevManual)b.coverManual=true;}}
     saveOverride(b);
    }else if(cand.length){b.suggest=cand[0];}
+   applyCoverOverrides([b]);
    if(!b.coverUrl&&cand.length){
     for(const c of cand.slice(0,8)){if(c.cover&&c.conf>=60&&await coverOk(c.cover)){
      b.coverUrl=c.cover;break;}}}
@@ -162,7 +170,10 @@ $('fixCoverBtn').onclick=()=>{const el=$('fixResults');el.innerHTML='';
   b.innerHTML='<img alt=""><small></small>';b.querySelector('img').src=c.cover;
   b.querySelector('small').textContent=c.conf+'% · '+c.source;
   b.onclick=()=>{fixBook.coverUrl=c.cover;fixBook.coverManual=true;
-   saveOverride(fixBook);store.library=books;render();
+   const cov=store.coverOverrides;cov[Meta.stableBookId(fixBook)]=c.cover;
+   cov[fixBook.id]=c.cover;store.coverOverrides=cov;
+   saveOverride(fixBook);books=tidy(books);store.library=books;render();
+   if(current&&Meta.stableBookId(current)===Meta.stableBookId(fixBook)){current.coverUrl=c.cover;current.coverManual=true;openBook(current);}
    $('fixStatus').textContent='Cover saved.';};
   grid.appendChild(b);}
  el.appendChild(grid);
@@ -290,7 +301,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=4').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=6').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 render();
 if(store.k&&store.folder){$('rescanBtn').hidden=false;$('status').textContent=books.length?books.length+' audiobooks (saved) — rescanning…':'';scan();}
 else if(!books.length)showSetup();

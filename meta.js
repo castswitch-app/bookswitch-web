@@ -198,6 +198,21 @@ const PUBLISHERS=['pottermore','audible studios','audible','penguin audio','peng
 const isPublisherAuthor=a=>PUBLISHERS.includes(norm(a));
 const isBadAuthor=a=>isPlaceholderAuthor(a)||isPublisherAuthor(a)
  ||norm(a).split(' ').filter(Boolean).length>5;
+const cleanBookTitle=t=>(t||'').replace(/\s*\((various artists|various|unabridged|abridged|audiobook|full cast|dramatised|dramatized|\d{4})\)\s*/gi,' ').replace(/ +/g,' ').trim();
+const JUNK_AUTHORS=['john williams','aristides ruiz','dena neusner','mary grandpre','jim kay','brian selznick','douglas carrel'];
+const isJunkAuthor=a=>JUNK_AUTHORS.includes(norm(a))||/\b(illustrator|illustrated by|composer|music by|adapted by|translator|editor)\b/i.test(a||'');
+function pickAuthor(list,book){const arr=(list||[]).map(x=>typeof x==='string'?x:(x&&x.name)||'').filter(Boolean);
+ if(!arr.length)return '';
+ const want=book&&!isBadAuthor(book.author)?book.author:'';
+ if(want){const hit=arr.find(a=>authorSurnameMatch(want,a));if(hit)return hit;}
+ const known=KNOWN_SERIES.find(k=>book&&norm(book.series||'').includes(norm(k.series).replace(/^the /,'')));
+ if(known){const hit=arr.find(a=>authorSurnameMatch(known.author,a));if(hit)return hit;}
+ return arr.find(a=>!isJunkAuthor(a)&&!isBadAuthor(a))||arr[0];}
+const sourceRank=src=>/audible/i.test(src||'')?12:/apple|itunes/i.test(src||'')?10:/google/i.test(src||'')?8:/open library/i.test(src||'')?0:4;
+function stableBookId(b){const t=norm(cleanBookTitle(b.title||''));
+ const known=KNOWN_SERIES.flatMap(k=>k.books.map(([f,no])=>({k,f,no}))).find(x=>t.includes(x.f));
+ if(known)return norm(known.k.series)+'|'+known.no+'|'+norm(known.k.author);
+ return [norm(b.series||''),b.seriesNo||'',t,norm(isBadAuthor(b.author)?'':b.author)].join('|');}
 const isbnNorm=v=>{const x=(v||'').replace(/[^0-9Xx]/g,'').toUpperCase();
  return(x.length===13||x.length===10)?x:'';};
 function extractIsbn(...texts){for(const t of texts){if(!t)continue;
@@ -239,7 +254,7 @@ const KNOWN_SERIES=[
   ['goblet of fire',4],['order of the phoenix',5],['half blood prince',6],['deathly hallows',7]]}];
 function detectSeries(book){
  if(book.seriesManual)return book;
- let title=book.title||'';
+ let title=cleanBookTitle(book.title||'');book.title=title;
  const src=title+' '+(book.groupName||'');
  const knownTitle=norm(title).replace(/^(the )?chronicles of narnia /,'')
   .replace(/^chronicles of narnia /,'');
@@ -249,8 +264,8 @@ function detectSeries(book){
   for(const [frag,no] of k.books){
    if(knownTitle.includes(frag)||norm(title).includes(frag)){
     if(inTitle||knownTitle.includes(frag)){
-     book.series=k.series;if(!book.seriesNo)book.seriesNo=no;
-     if(isBadAuthor(book.author)&&!book.authorManual)book.author=k.author;
+     book.series=k.series;if(!book.seriesManual)book.seriesNo=no;book.authorTrusted=true;
+     if((isBadAuthor(book.author)||authorSurnameMatch(book.author,k.author))&&!book.authorManual)book.author=k.author;
      // Volume title without series prefix, like Android applied title.
      const seg=title.split(/\s+[-–—:]\s+/);
      if(seg.length>=2&&norm(seg[0]).includes(norm(k.series).replace(/^the /,'')))
@@ -347,7 +362,7 @@ function needsBetterMatch(b){
  if(titleOk&&authorOk&&(b.conf||0)>=70)return false;
  if(titleOk&&authorOk&&b.coverUrl&&(b.conf||0)>=50)return false;
  return !authorOk||!titleOk||(b.conf||0)<70||!b.coverUrl;}
-function scoreCandidate(book,c,explicitQuery){
+function scoreCandidate(book,c,explicitQuery){detectSeries(book);
  const structured=!explicitQuery;
  const ct=(c.title||'')+(c.subtitle?' '+c.subtitle:'');
  let tc=0;
@@ -358,7 +373,7 @@ function scoreCandidate(book,c,explicitQuery){
  tc=volumeCappedScore(tc,book.title,ct,book.series,
   isBadAuthor(book.author)?'':book.author,book.narrator||'',
   localSpecifiesVolume(book.title,book.series,book.seriesNo||0));
- const trusted=book.authorManual||book.userConfirmed||(book.conf||0)>=85;
+ const trusted=book.authorManual||book.userConfirmed||book.authorTrusted||(book.conf||0)>=85;
  const effA=trusted&&!isBadAuthor(book.author)?book.author:'';
  const ac=effA?authorScore(effA,c.author):0;
  const isbnHit=!!isbnNorm(book.isbn)&&isbnNorm(book.isbn)===isbnNorm(c.isbn);
@@ -366,25 +381,28 @@ function scoreCandidate(book,c,explicitQuery){
   :Math.round(tc*0.72+Math.max(0,ac)*0.28);
  const why=[];
  if(isbnHit)why.push('ISBN match');
- if(tc<tcRaw)why.push('different volume');
+ if(tc<tcRaw&&norm(cleanBookTitle(ct))!==norm(cleanBookTitle(book.title)))why.push('different volume');
  if(tc>=100)why.push('exact title');else if(tc>=85)why.push('title match');
  else if(tc>=65)why.push('similar title');
  if(effA&&c.author){
   if(authorSurnameMatch(effA,c.author)){why.push('author match');
    if(tc>=80)sc=Math.max(sc,90);}
   else if(ac<40&&!isbnHit){sc=Math.min(sc,49);why.push('different author');}}
+ if(isJunkAuthor(c.author)&&!isbnHit){sc=Math.min(sc,effA&&authorSurnameMatch(effA,c.author)?sc:49);why.push('illustrator/composer, not author');}
  if(book.series&&norm(ct).includes(norm(book.series).replace(/^the /,''))){
   sc=Math.min(100,sc+3);why.push('series match');}
- const cn=c.seriesNo||seriesIndexFromName(c.title);
+ let cn=c.seriesNo||seriesIndexFromName(c.title);
+ if(!cn){const ctN=norm(ct);for(const k of KNOWN_SERIES)for(const [frag,no] of k.books)if(ctN.includes(frag)){cn=no;break;}}
  if(book.seriesNo>0&&cn>0&&Math.abs(book.seriesNo-cn)>0.01&&!isbnHit&&tc<92){
   sc=Math.min(sc,45);why.push('different book number');}
  else if(book.seriesNo>0&&cn>0&&Math.abs(book.seriesNo-cn)<0.01){
   sc=Math.min(100,sc+3);why.push('book number match');}
+ if(isJunkAuthor(c.author)&&!isbnHit&&!(effA&&authorSurnameMatch(effA,c.author)))sc=Math.min(sc,49);
  if(/podcast/i.test((c.title||'')+' '+(c.author||'')+' '+(c.source||'')))sc=Math.max(0,sc-60);
  const excluded=hardExcludeCommentary(c.title,c.subtitle,c.author,book.title,
   structured?'':explicitQuery);
  if(excluded){sc=0;tc=0;why.push('commentary/guide — excluded');}
- const floored=excluded?0:exactTitleFloor(sc,tc,tc<tcRaw,trusted,
+ const floored=(excluded||isJunkAuthor(c.author))?0:exactTitleFloor(sc,tc,tc<tcRaw,trusted,
   !!effA&&authorSurnameMatch(effA,c.author),
   /audible|audio/i.test(c.source||''));
  if(floored>sc){sc=floored;why.push('exact title — dirty local author ignored');}
@@ -403,7 +421,7 @@ function autoApplySafe(book,cand){
  if(isDerivativeWork(c.title,c.subtitle,book.title,book.author,''))return false;
  if(isbnNorm(book.isbn)&&isbnNorm(book.isbn)===isbnNorm(c.isbn))return true;
  const ja=isBadAuthor(book.author)?'':book.author.trim(),ca=(c.author||'').trim();
- const trusted=book.authorManual||book.userConfirmed||(book.conf||0)>=85;
+ const trusted=book.authorManual||book.userConfirmed||book.authorTrusted||(book.conf||0)>=85;
  const authorOk=!ja||!ca||!trusted||authorSurnameMatch(ja,ca);
  if(!authorOk)return false;
  let secondConf=0,secondDifferent=false;
@@ -441,9 +459,9 @@ function applyMatch(book,c,user){
 // + Audible UK/US, parallel, like Android. fetchJson injected for tests.
 async function fetchCandidates(book,explicitQuery,fetchJson){
  const structured=!explicitQuery;
- const cleanT=stripQueryNoise(book.title,isBadAuthor(book.author)?'':book.author);
+ detectSeries(book);const cleanT=stripQueryNoise(cleanBookTitle(book.title),isBadAuthor(book.author)?'':book.author);
  const qTitle=normalizeQuery(structured?cleanT:explicitQuery.trim());
- const trusted=book.authorManual||book.userConfirmed||(book.conf||0)>=85;
+ const trusted=book.authorManual||book.userConfirmed||book.authorTrusted||(book.conf||0)>=85;
  const qAuthor=structured&&trusted&&!isBadAuthor(book.author)
   ?normalizeQuery(primaryAuthor(book.author)):'';
  const surname=qAuthor?norm(qAuthor).split(' ').pop():'';
@@ -464,7 +482,7 @@ async function fetchCandidates(book,explicitQuery,fetchJson){
   for(const q of queries){try{
    const j=await fetchJson('https://www.googleapis.com/books/v1/volumes?maxResults=20&printType=books&country=GB&orderBy=relevance&fields=items(volumeInfo(title,subtitle,authors,imageLinks,publishedDate,description,industryIdentifiers))&q='+encodeURIComponent(q),6000);
    for(const it of j.items||[]){const v=it.volumeInfo||{};const c={title:v.title||'',
-     subtitle:v.subtitle||'',author:(v.authors||[])[0]||'',desc:v.description||'',
+     subtitle:v.subtitle||'',author:pickAuthor(v.authors,book),desc:v.description||'',
      source:'Google Books'};
     for(const idf of v.industryIdentifiers||[])
      if(isbnNorm(idf.identifier)){c.isbn=isbnNorm(idf.identifier);break;}
@@ -486,7 +504,7 @@ async function fetchCandidates(book,explicitQuery,fetchJson){
   else urls=[base+'&q='+encodeURIComponent(explicitQuery)];
   for(const u of urls){try{const j=await fetchJson(u,6000);
    for(const d of j.docs||[]){const c={title:d.title||'',subtitle:d.subtitle||'',
-     author:(d.author_name||[])[0]||'',year:d.first_publish_year||0,source:'Open Library'};
+     author:pickAuthor(d.author_name,book),year:d.first_publish_year||0,source:'Open Library'};
     for(const v of d.isbn||[])if(isbnNorm(v)){c.isbn=isbnNorm(v);break;}
     if(d.cover_i>0){c.cover='https://covers.openlibrary.org/b/id/'+d.cover_i+'-L.jpg';
      c.coverAlt=c.cover;}
@@ -571,9 +589,10 @@ async function fetchCandidates(book,explicitQuery,fetchJson){
    keep.source=keep.source+' + '+other.source;
   byKey.set(key,keep);}
  const cand=[...byKey.values()].sort((a,b)=>
-  (b.conf+(b.cover?5:0)+(b.narrator?2:0))-(a.conf+(a.cover?5:0)+(a.narrator?2:0)));
+  (b.conf+sourceRank(b.source)+(b.cover?5:0)+(b.narrator?2:0)-(isJunkAuthor(b.author)?15:0))
+ -(a.conf+sourceRank(a.source)+(a.cover?5:0)+(a.narrator?2:0)-(isJunkAuthor(a.author)?15:0)));
  return cand.slice(0,24);}
-return {norm,normalizeQuery,distinctiveTokens,volumeCappedScore,localSpecifiesVolume,
+return {cleanBookTitle,isJunkAuthor,pickAuthor,sourceRank,stableBookId,norm,normalizeQuery,distinctiveTokens,volumeCappedScore,localSpecifiesVolume,
  collapsedToSeries,editionOf,editionQueryTerms,stripAuthorFromTitle,stripQueryNoise,
  defaultQuery,narratorAfterMatch,appliedTitle,candidateKey,isCommentary,
  hardExcludeCommentary,isDerivativeWork,derivativeDownRanked,autoApplyDecision,
