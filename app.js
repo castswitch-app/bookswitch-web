@@ -12,14 +12,15 @@ get metaCache(){try{return JSON.parse(localStorage.getItem('meta_cache')||'{}')}
 get coverOverrides(){try{return JSON.parse(localStorage.getItem('cover_overrides')||'{}')}catch{return{}}},set coverOverrides(v){localStorage.setItem('cover_overrides',JSON.stringify(v))},
 get chapterCache(){try{return JSON.parse(localStorage.getItem('chapter_cache')||'{}')}catch{return{}}},set chapterCache(v){localStorage.setItem('chapter_cache',JSON.stringify(v))},
 get discoverCache(){try{return JSON.parse(localStorage.getItem('discover_cache_v1')||'{}')}catch{return{}}},set discoverCache(v){localStorage.setItem('discover_cache_v1',JSON.stringify(v))},
-get customLinks(){try{return JSON.parse(localStorage.getItem('discover_custom_links_v1')||'[]')}catch{return[]}},set customLinks(v){localStorage.setItem('discover_custom_links_v1',JSON.stringify(v))}};
+get customLinks(){try{return JSON.parse(localStorage.getItem('discover_custom_links_v1')||'[]')}catch{return[]}},set customLinks(v){localStorage.setItem('discover_custom_links_v1',JSON.stringify(v))},
+get firstSeen(){try{return JSON.parse(localStorage.getItem((window.BookSwitchHome&&BookSwitchHome.SEEN_KEY)||'maggies_library_first_seen_v1')||'null')}catch{return null}},set firstSeen(v){localStorage.setItem((window.BookSwitchHome&&BookSwitchHome.SEEN_KEY)||'maggies_library_first_seen_v1',JSON.stringify(v))}};
 let books=(window.BookSwitchScan?BookSwitchScan.normalizeLibrary(store.library):store.library),current=null,trackIdx=0,sleepAt=0,demo=false,scanning=false;
 let offlineOnly=false,offlineRecords=[],objectUrl='';const downloading=new Set();
-let view='library',detail=null; // browse: library | series | authors | discover
+let view='home',detail=null; // browse: home | library | series | authors | discover
 let discoverCat='top-kids',discoverItems=[],discoverLoading=false,discoverError='',discoverDetail=null;
 const audio=$('audio'),linkCache=new Map();
 let loadedKey='',loadedTrackId='',loadedSrc='',loadToken=0; // single persistent <audio> (in index.html, outside routing)
-const Themes=window.BookSwitchThemes,Meta=window.BookSwitchMeta,Playback=window.BookSwitchPlayback,Offline=window.BookSwitchOffline,Browse=window.BookSwitchBrowse,Chapters=window.BookSwitchChapters,Discover=window.BookSwitchDiscover;
+const Themes=window.BookSwitchThemes,Meta=window.BookSwitchMeta,Playback=window.BookSwitchPlayback,Offline=window.BookSwitchOffline,Browse=window.BookSwitchBrowse,Chapters=window.BookSwitchChapters,Discover=window.BookSwitchDiscover,Home=window.BookSwitchHome;
 function applyCoverOverrides(list){const cov=store.coverOverrides;
  for(const b of list){const url=cov[Meta.stableBookId(b)]||cov[b.id];
   if(url){b.coverUrl=url;b.coverManual=true;}}return list;}
@@ -43,6 +44,13 @@ function migrateProgressStore(){try{const merged=Playback.migrateProgress(books,
 function progressForBook(b){return Playback.progressFor(b,store.listeningProgress)||Playback.progressFor(b,store.progress);}
 function progressById(){const m={};for(const b of books){const pr=progressForBook(b);if(pr)m[b.id]=pr;}return m;}
 migrateProgressStore();
+// Recently Added: first-seen per stable slug. Existing library seeds
+// as older on first run; books appearing on later rescans are dated
+// then. Demo books are never tracked.
+function trackFirstSeen(){if(demo||!Home||!books.length)return;
+ try{const r=Home.trackFirstSeen(books,store.firstSeen,Date.now(),b=>Playback.stableKey(b));
+  if(r.changed)store.firstSeen=r.seen;}catch(e){console.warn('first-seen',e);}}
+trackFirstSeen();
 async function fetchJson(url,ms=15000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
  try{const r=await fetch(url,{signal:c.signal});return await r.json();}
  catch(e){if(e.name==='AbortError'){const x=new Error('timed out');x.code='timeout';throw x;}throw e;}
@@ -72,7 +80,7 @@ async function scan(){const f=store.folder;if(!f)return showSetup();if(scanning)
      $('scantext').textContent='Scanning… '+p.folders+' folders checked, '+p.books+' books found'+(p.failed?' ('+p.failed+' folders skipped)':'');
      $('scanfill').style.width=Math.min(92,8+p.folders)+'%' ;}});
   const found=tidy(res.books);
-  if(found.length){books=found;store.library=books;migrateProgressStore();}
+  if(found.length){books=found;store.library=books;migrateProgressStore();trackFirstSeen();}
   else if(savedBooks.length){books=savedBooks;
    $('scantext').textContent='Scan found nothing new — showing your '+books.length+' saved audiobooks. Tap Rescan to retry.';
    $('retryBtn').hidden=false;$('status').textContent=books.length+' audiobooks (saved)';render();return;}
@@ -130,7 +138,7 @@ async function enrichMeta(force){if(enriching||demo)return;enriching=true;
      b.coverUrl=c.cover;break;}}}
    done++;render();
    $('status').textContent=books.length+' audiobooks · matching '+done+'/'+todo.length;});
-  store.library=books;render();chapterSweep();
+  store.library=books;trackFirstSeen();render();chapterSweep();
   const need=books.filter(b=>Meta.needsBetterMatch(b)).length;
   $('status').textContent=books.length+' audiobooks'+(need?' · '+need+' need a better match':' · all matched');
  }finally{enriching=false;}}
@@ -295,14 +303,14 @@ function syncThemeUi(){const t=Themes.current();
  syncThemeUi();})();
 // Library: series shelves, continue listening, dedupe already in scan
 function fmt(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
-function card(b,cont){const raw=progressForBook(b);
+function card(b,cont,tag){const raw=progressForBook(b);
  const p=Playback.normalizeProgress(raw);const el=document.createElement('button');el.className='card';
  const frac=Playback.progressFrac(raw,(b.tracks||[]).length);
  const st=offlineState(b);
  el.innerHTML='<div class="cover"></div><h3></h3><p class="au"></p><span class="badge"></span>'+
   (st.complete?' <span class="badge offline">Downloaded \u2022 Offline ready</span>'
    :st.partial?' <span class="badge offline-partial">Downloaded '+st.downloaded+'/'+st.total+'</span>':'')+
-  (cont?'<span class="continue-meta"></span>':'')+
+  (cont?'<span class="continue-meta"></span>':'')+(tag?' <span class="badge home-tag"></span>':'')+
   (frac>0.001&&frac<0.99?'<div class="progress"><i style="width:'+Math.round(frac*100)+'%"></i></div>':'');
  const cov=el.querySelector('.cover');
  if(b.coverUrl)cov.style.backgroundImage="url('"+b.coverUrl.replace(/'/g,'')+"')";
@@ -311,6 +319,7 @@ function card(b,cont){const raw=progressForBook(b);
  el.querySelector('.au').textContent=b.author||'Unknown author';
  const chN=(b.metaChapters&&b.metaChapters.length>1)?b.metaChapters.length:(b.tracks||[]).length;
  el.querySelector('.badge').textContent=(b.seriesNo?'Book '+b.seriesNo+' \u00b7 ':'')+chN+' chapter'+(chN===1?'':'s')+(b.narrator?' \u00b7 '+b.narrator.split(',')[0]:'');
+ if(tag)el.querySelector('.home-tag').textContent=tag;
  if(cont){const left=Playback.timeLeftLabel(b,raw);
   el.querySelector('.continue-meta').textContent=
    Playback.chapterLabel(b,raw)+(left?' \u00b7 '+left:'');}
@@ -470,6 +479,41 @@ $('customLinkAdd').onclick=()=>{
  renderCustomLinks();if(view==='discover')render();};
 renderCustomLinks();
 
+// Home: Continue Listening (exact resume), Recently Added (books
+// first seen on recent rescans), New to Try (never listened,
+// Book 1s/standalones first, rotating daily).
+function homeShelf(grid,title,sub,items,tagFn,cont){
+ const head=document.createElement('div');head.className='home-shelf-head';
+ const h=document.createElement('h2');h.className='shelf';h.textContent=title;head.appendChild(h);
+ if(sub){const p=document.createElement('span');p.className='home-sub';p.textContent=sub;head.appendChild(p);}
+ grid.appendChild(head);
+ const row=document.createElement('div');row.className='row home-row';
+ items.forEach(it=>{const b=it.book||it;
+  row.appendChild(card(b,!!cont,tagFn?tagFn(it):''));});
+ grid.appendChild(row);}
+function renderHome(grid,base,q){
+ if(q){chapterHits(grid,base,q);
+  const list=Browse.filterBooks(base,q);
+  if(list.length)shelfInto(grid,'Search results',list);
+  else if(!grid.querySelector('.chapter-hit'))
+   grid.innerHTML='<p class="empty">No books match that search.</p>';
+  return;}
+ if(!base.length){grid.innerHTML=offlineOnly
+  ?'<p class="empty">No downloaded audiobooks yet. Open a book and tap Download for offline.</p>'
+  :'<p class="empty">No audiobooks yet. Grown-ups: connect Premiumize and pick the audiobooks folder.</p>';return;}
+ const cont=Playback.continueList(base,store.listeningProgress,10);
+ if(cont.length)homeShelf(grid,'Continue Listening','Tap to carry on where you left off',cont,null,true);
+ const recent=Home?Home.recentlyAdded(base,store.firstSeen,
+  b=>Playback.stableKey(b),{limit:12}):[];
+ if(recent.length)homeShelf(grid,'Recently Added','New books in your library',recent,e=>e.label);
+ const fresh=Home?Home.notListenedYet(base,store.listeningProgress,Playback,
+  b=>Playback.stableKey(b),{limit:12,
+   excludeKeys:recent.map(e=>Playback.stableKey(e.book))}):[];
+ if(fresh.length)homeShelf(grid,'New to Try','Books you have not listened to yet',fresh,
+  b=>b.series&&b.seriesNo===1?'Start here · Book 1':'');
+ if(!cont.length&&!recent.length&&!fresh.length)
+  grid.innerHTML='<p class="empty">Everything here has been listened to — browse the Library or Discover for more.</p>';}
+
 function render(){const q=$('search').value.trim();
  document.querySelectorAll('#browseTabs .btab').forEach(t=>
   t.setAttribute('aria-pressed',String(t.dataset.view===view)));
@@ -480,11 +524,10 @@ function render(){const q=$('search').value.trim();
  let base=books.slice();
  if(offlineOnly)base=base.filter(b=>offlineState(b).downloaded>0);
  const progById=progressById();
- const cont=Playback.continueList(books,store.listeningProgress,10);
- $('continueWrap').hidden=!cont.length||!!q||offlineOnly||view!=='library'||!!detail;
- const row=$('continueRow');row.innerHTML='';cont.forEach(b=>row.appendChild(card(b,true)));
+ $('continueWrap').hidden=true;
  const grid=$('grid');grid.innerHTML='';
- if(view==='discover'){renderDiscover(grid,q);}
+ if(view==='home'){renderHome(grid,base,q);}
+ else if(view==='discover'){renderDiscover(grid,q);}
  else if(detail&&detail.type==='series'){
   const g=Browse.groupSeries(base,progById,'').find(x=>x.key===detail.key);
   if(!g){detail=null;return render();}
@@ -722,7 +765,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=14').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=15').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 render();loadOfflineIndex();
 (function restoreLast(){const cont=Playback.continueList(books,store.listeningProgress,1);
  if(cont.length){current=cont[0];
