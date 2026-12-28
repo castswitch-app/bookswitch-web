@@ -1,0 +1,25 @@
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#000;color:#fff}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;gap:12px;flex-wrap:wrap}
+h1{font-size:28px;margin:0}.headbtns{display:flex;gap:10px}
+button{cursor:pointer;border:0;border-radius:999px;font-weight:700}
+.big{font-size:19px;padding:14px 24px;min-height:56px}
+.huge{font-size:30px;width:84px;height:84px;border-radius:50%;background:#222;color:#fff}
+.primary{background:#ff6b00;color:#000}.secondary{background:#222;color:#fff}.danger{background:#5a1414;color:#fff}
+.panel{max-width:900px;margin:16px auto;padding:20px;background:#141414;border-radius:20px}
+label{display:block;font-size:18px;margin:14px 0}input[type=password],input[type=search]{width:100%;font-size:20px;padding:16px;border-radius:14px;border:2px solid #444;background:#000;color:#fff}
+#library{padding:0 20px 40px}#search{max-width:640px;margin:6px auto 18px;display:block}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px}
+.card{background:#181818;border-radius:18px;padding:14px;text-align:left;color:#fff;width:100%}
+.cover{aspect-ratio:1;border-radius:14px;background:linear-gradient(135deg,#ff6b00,#7a2e00);display:flex;align-items:center;justify-content:center;font-size:64px;overflow:hidden;background-size:cover;background-position:center}
+.card h3{font-size:19px;margin:12px 0 4px}.card p{color:#bbb;margin:2px 0;font-size:15px}
+.progress{height:10px;background:#333;border-radius:99px;overflow:hidden;margin-top:10px}.progress i{display:block;height:100%;background:#ff6b00}
+.series-head{grid-column:1/-1;font-size:24px;margin:18px 0 0}
+.now{display:flex;gap:22px;align-items:center;margin:18px 0}.big-cover{width:220px;flex:none}
+#nowTitle{font-size:34px;margin:0}#nowAuthor,#nowTrack{color:#ccc;font-size:19px}
+#seek{width:100%;height:36px}.times{display:flex;justify-content:space-between;color:#ccc;font-size:17px}
+.controls{display:flex;justify-content:center;gap:14px;margin:18px 0;flex-wrap:wrap;align-items:center}
+#playBtn{width:110px;height:110px;font-size:44px}
+.track{display:block;width:100%;text-align:left;background:#222;color:#fff;font-size:19px;padding:16px 20px;border-radius:14px;margin:8px 0}
+.track.current{background:#ff6b00;color:#000}
+#folderList button{display:block;width:100%;text-align:left;background:#222;color:#fff;font-size:20px;padding:16px;margin:8px 0;border-radius:14px}
+@media(max-width:640px){.now{flex-direction:column}.huge{width:64px;height:64px;font-size:24px}#playBtn{width:92px;height:92px}}
