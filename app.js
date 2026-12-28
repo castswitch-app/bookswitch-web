@@ -7,18 +7,27 @@ get library(){try{return JSON.parse(localStorage.getItem('library')||'[]')}catch
 get covers(){try{return JSON.parse(localStorage.getItem('covers')||'{}')}catch{return{}}},set covers(v){localStorage.setItem('covers',JSON.stringify(v))},
 get overrides(){try{return JSON.parse(localStorage.getItem('meta_overrides')||'{}')}catch{return{}}},set overrides(v){localStorage.setItem('meta_overrides',JSON.stringify(v))},
 get metaCache(){try{return JSON.parse(localStorage.getItem('meta_cache')||'{}')}catch{return{}}},set metaCache(v){localStorage.setItem('meta_cache',JSON.stringify(v))},
-get coverOverrides(){try{return JSON.parse(localStorage.getItem('cover_overrides')||'{}')}catch{return{}}},set coverOverrides(v){localStorage.setItem('cover_overrides',JSON.stringify(v))}};
+get coverOverrides(){try{return JSON.parse(localStorage.getItem('cover_overrides')||'{}')}catch{return{}}},set coverOverrides(v){localStorage.setItem('cover_overrides',JSON.stringify(v))},
+get chapterCache(){try{return JSON.parse(localStorage.getItem('chapter_cache')||'{}')}catch{return{}}},set chapterCache(v){localStorage.setItem('chapter_cache',JSON.stringify(v))}};
 let books=(window.BookSwitchScan?BookSwitchScan.normalizeLibrary(store.library):store.library),current=null,trackIdx=0,sleepAt=0,demo=false,scanning=false;
 let offlineOnly=false,offlineRecords=[],objectUrl='';const downloading=new Set();
+let view='library',detail=null; // browse: library | series | authors, detail={type,key}
 const audio=$('audio'),linkCache=new Map();
-const Meta=window.BookSwitchMeta,Playback=window.BookSwitchPlayback,Offline=window.BookSwitchOffline;
+const Meta=window.BookSwitchMeta,Playback=window.BookSwitchPlayback,Offline=window.BookSwitchOffline,Browse=window.BookSwitchBrowse,Chapters=window.BookSwitchChapters;
 function applyCoverOverrides(list){const cov=store.coverOverrides;
  for(const b of list){const url=cov[Meta.stableBookId(b)]||cov[b.id];
   if(url){b.coverUrl=url;b.coverManual=true;}}return list;}
 function applyOverrides(list){const ov=store.overrides;
  for(const b of list){const o=ov[b.id]||ov[Meta.stableBookId(b)];if(o)Object.assign(b,o);}
  return applyCoverOverrides(list);}
-function tidy(list){return applyOverrides(Meta.dedupeBooks(list));}
+function applyChapterCache(list){const cache=store.chapterCache;
+ for(const b of list){const c=cache[Meta.stableBookId(b)]||cache[b.id];
+  if(c&&c.chapters&&c.chapters.length>1&&!b.metaChapters){
+   b.metaChapters=c.chapters;b.chapterSource=c.source||'';
+   b.chapterExact=!!c.exact;b.chapterDurationSec=c.durationSec||0;
+   if(c.asin)b.asin=c.asin;}}
+ return list;}
+function tidy(list){return applyChapterCache(applyOverrides(Meta.dedupeBooks(list)));}
 try{books=tidy(books);}catch(e){console.warn('tidy saved library',e);}
 const savedBooks=books.slice();
 async function fetchJson(url,ms=15000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
@@ -108,7 +117,7 @@ async function enrichMeta(force){if(enriching||demo)return;enriching=true;
      b.coverUrl=c.cover;break;}}}
    done++;render();
    $('status').textContent=books.length+' audiobooks · matching '+done+'/'+todo.length;});
-  store.library=books;render();
+  store.library=books;render();chapterSweep();
   const need=books.filter(b=>Meta.needsBetterMatch(b)).length;
   $('status').textContent=books.length+' audiobooks'+(need?' · '+need+' need a better match':' · all matched');
  }finally{enriching=false;}}
@@ -274,29 +283,111 @@ function card(b,cont){const raw=store.progress[b.id];
  else cov.innerHTML='<span>'+(b.title||'?').trim().charAt(0).toUpperCase()+'</span>';
  el.querySelector('h3').textContent=b.title;
  el.querySelector('.au').textContent=b.author||'Unknown author';
- el.querySelector('.badge').textContent=(b.seriesNo?'Book '+b.seriesNo+' \u00b7 ':'')+(b.tracks||[]).length+' chapter'+((b.tracks||[]).length===1?'':'s')+(b.narrator?' \u00b7 '+b.narrator.split(',')[0]:'');
+ const chN=(b.metaChapters&&b.metaChapters.length>1)?b.metaChapters.length:(b.tracks||[]).length;
+ el.querySelector('.badge').textContent=(b.seriesNo?'Book '+b.seriesNo+' \u00b7 ':'')+chN+' chapter'+(chN===1?'':'s')+(b.narrator?' \u00b7 '+b.narrator.split(',')[0]:'');
  if(cont){const left=Playback.timeLeftLabel(b,raw);
   el.querySelector('.continue-meta').textContent=
    Playback.chapterLabel(b,raw)+(left?' \u00b7 '+left:'');}
  el.onclick=()=>openBook(b,!!cont);return el;}
-function render(){const q=$('search').value.trim().toLowerCase();
- let list=books.filter(b=>!q||(b.title+' '+b.author+' '+b.series).toLowerCase().includes(q));
- if(offlineOnly)list=list.filter(b=>offlineState(b).downloaded>0);
+function shelfInto(grid,name,items){const h=document.createElement('h2');h.className='shelf';
+ h.textContent=name;grid.appendChild(h);
+ const g=document.createElement('div');g.className='grid';
+ items.forEach(b=>g.appendChild(card(b)));grid.appendChild(g);}
+function stackEl(covers,initial){const st=document.createElement('div');st.className='stack';
+ const list=covers&&covers.length?covers.slice(0,3):[null];
+ list.forEach((url,i)=>{const d=document.createElement('div');d.className='cover stack-cover s'+i;
+  if(url)d.style.backgroundImage="url('"+url.replace(/'/g,'')+"')";
+  else d.innerHTML='<span>'+(initial||'?')+'</span>';st.appendChild(d);});return st;}
+function browseCard(g,kind){const el=document.createElement('button');el.className='card bcard';
+ el.appendChild(stackEl(g.covers,(g.name||'?').trim().charAt(0).toUpperCase()));
+ const h=document.createElement('h3');h.textContent=g.name;el.appendChild(h);
+ const sub=document.createElement('p');sub.className='au';
+ sub.textContent=kind==='series'?(g.author||'Unknown author')
+  :(g.seriesCount?g.seriesCount+' series':'Standalone books');el.appendChild(sub);
+ const badge=document.createElement('span');badge.className='badge';
+ badge.textContent=g.count+' book'+(g.count===1?'':'s')
+  +(g.progress.label?' \u00b7 '+g.progress.label:'');el.appendChild(badge);
+ if(g.progress.frac>0.001&&g.progress.frac<0.999){
+  const pr=document.createElement('div');pr.className='progress';
+  pr.innerHTML='<i style="width:'+Math.round(g.progress.frac*100)+'%"></i>';el.appendChild(pr);}
+ el.onclick=()=>{detail={type:kind,key:g.key};render();window.scrollTo(0,0);};
+ return el;}
+function detailHead(grid,title,sub,backLabel){const back=document.createElement('button');
+ back.className='chip big-back';back.textContent='\u2039 '+backLabel;
+ back.onclick=()=>{detail=null;render();};grid.appendChild(back);
+ const h=document.createElement('h2');h.className='detail-title';h.textContent=title;grid.appendChild(h);
+ if(sub){const p=document.createElement('p');p.className='detail-sub';p.textContent=sub;grid.appendChild(p);}}
+function chapterHits(grid,list,q){if(!q||q.length<2)return;
+ const hits=Browse.searchChapters(list,q,l=>BookSwitchScanner.cleanChapterLabel(l),30);
+ if(!hits.length)return;
+ const h=document.createElement('h2');h.className='shelf';h.textContent='Chapters';grid.appendChild(h);
+ const wrap=document.createElement('div');wrap.className='chapter-hits';
+ for(const e of hits){const b=document.createElement('button');b.className='chapter-hit';
+  const t=document.createElement('strong');t.textContent=e.label;b.appendChild(t);
+  const m=document.createElement('span');
+  m.textContent=e.book.title+' \u00b7 Chapter '+e.number+' of '+Browse.chapterEntries(e.book,l=>l).length
+   +(e.duration?' \u00b7 '+e.duration:'');b.appendChild(m);
+  b.onclick=()=>openBook(e.book,true,e.index,e.startSec);wrap.appendChild(b);}
+ grid.appendChild(wrap);}
+function render(){const q=$('search').value.trim();
+ document.querySelectorAll('#browseTabs .btab').forEach(t=>
+  t.setAttribute('aria-pressed',String(t.dataset.view===view)));
+ $('search').placeholder=detail?'Search these books'
+  :view==='series'?'Search series, authors or books'
+  :view==='authors'?'Search authors or books':'Search books or chapters';
+ let base=books.slice();
+ if(offlineOnly)base=base.filter(b=>offlineState(b).downloaded>0);
  const cont=Playback.continueList(books,store.progress,10);
- $('continueWrap').hidden=!cont.length||!!q||offlineOnly;
+ $('continueWrap').hidden=!cont.length||!!q||offlineOnly||view!=='library'||!!detail;
  const row=$('continueRow');row.innerHTML='';cont.forEach(b=>row.appendChild(card(b,true)));
  const grid=$('grid');grid.innerHTML='';
- const shelves=new Map();
- for(const b of list){const key=b.series||'All audiobooks';if(!shelves.has(key))shelves.set(key,[]);shelves.get(key).push(b);}
- for(const [name,items] of shelves){items.sort((a,b)=>(a.seriesNo||0)-(b.seriesNo||0)||a.title.localeCompare(b.title));
-  const h=document.createElement('h2');h.className='shelf';h.textContent=name;grid.appendChild(h);
-  const g=document.createElement('div');g.className='grid';items.forEach(b=>g.appendChild(card(b)));grid.appendChild(g);}
- updateFixBtn();
- if(!list.length)grid.innerHTML=offlineOnly?'<p class="empty">No downloaded audiobooks yet. Open a book and tap Download for offline.</p>':'<p class="empty">No audiobooks yet. Grown-ups: connect Premiumize and pick the audiobooks folder.</p>';}
+ if(detail&&detail.type==='series'){
+  const g=Browse.groupSeries(base,store.progress,'').find(x=>x.key===detail.key);
+  if(!g){detail=null;return render();}
+  detailHead(grid,g.name,(g.author||'')+' \u00b7 '+g.count+' book'+(g.count===1?'':'s')
+   +(g.progress.label?' \u00b7 '+g.progress.label:''),'All series');
+  const items=Browse.filterBooks(g.books,q);
+  if(items.length)shelfInto(grid,'Books in order',items);
+  else grid.insertAdjacentHTML('beforeend','<p class="empty">No books match that search.</p>');
+ }else if(detail&&detail.type==='authors'){
+  const g=Browse.groupAuthors(base,store.progress,'').find(x=>x.key===detail.key);
+  if(!g){detail=null;return render();}
+  detailHead(grid,g.name,g.count+' book'+(g.count===1?'':'s')
+   +(g.seriesCount?' \u00b7 '+g.seriesCount+' series':''),'All authors');
+  const items=Browse.filterBooks(g.books,q);
+  const sections=Browse.authorSections(items);
+  if(sections.length)sections.forEach(sec=>shelfInto(grid,sec.name,sec.books));
+  else grid.insertAdjacentHTML('beforeend','<p class="empty">No books match that search.</p>');
+ }else if(view==='series'){
+  const groups=Browse.groupSeries(base,store.progress,q);
+  const h=document.createElement('h2');h.className='shelf';h.textContent='Series';grid.appendChild(h);
+  if(groups.length){const g=document.createElement('div');g.className='grid browse-grid';
+   groups.forEach(x=>g.appendChild(browseCard(x,'series')));grid.appendChild(g);}
+  else grid.insertAdjacentHTML('beforeend','<p class="empty">'+(q?'No series match that search.':'No series yet — books with a series will appear here.')+'</p>');
+ }else if(view==='authors'){
+  const groups=Browse.groupAuthors(base,store.progress,q);
+  const h=document.createElement('h2');h.className='shelf';h.textContent='Authors';grid.appendChild(h);
+  if(groups.length){const g=document.createElement('div');g.className='grid browse-grid';
+   groups.forEach(x=>g.appendChild(browseCard(x,'authors')));grid.appendChild(g);}
+  else grid.insertAdjacentHTML('beforeend','<p class="empty">'+(q?'No authors match that search.':'No authors yet.')+'</p>');
+ }else{
+  chapterHits(grid,base,q);
+  const list=Browse.filterBooks(base,q);
+  const shelves=new Map();
+  for(const b of list){const key=b.series||'All audiobooks';if(!shelves.has(key))shelves.set(key,[]);shelves.get(key).push(b);}
+  for(const [name,items] of shelves){items.sort(Browse.bookCmp);shelfInto(grid,name,items);}
+  if(!list.length&&!grid.querySelector('.chapter-hit'))
+   grid.innerHTML=offlineOnly?'<p class="empty">No downloaded audiobooks yet. Open a book and tap Download for offline.</p>':'<p class="empty">No audiobooks yet. Grown-ups: connect Premiumize and pick the audiobooks folder.</p>';
+ }
+ updateFixBtn();}
+document.querySelectorAll('#browseTabs .btab').forEach(t=>t.onclick=()=>{
+ view=t.dataset.view;detail=null;render();window.scrollTo(0,0);});
 $('search').oninput=render;
 // Player + mini-player
-async function openBook(b,autoplay){current=b;const p=Playback.normalizeProgress(store.progress[b.id])||{};
- trackIdx=Math.min(p.chapterIndex||0,b.tracks.length-1);
+async function openBook(b,autoplay,chapterIdx,startSec){current=b;const p=Playback.normalizeProgress(store.progress[b.id])||{};
+ const jump=chapterIdx!==undefined&&chapterIdx!==null;
+ trackIdx=jump?Math.min(chapterIdx,b.tracks.length-1):Math.min(p.chapterIndex||0,b.tracks.length-1);
+ $('chapterSearch').value='';
  $('library').hidden=true;$('player').hidden=false;$('mini').hidden=true;
  $('nowTitle').textContent=b.title;
  $('nowAuthor').textContent=(b.author||'Unknown author')+(b.series?' · '+b.series+(b.seriesNo?' Book '+b.seriesNo:''):'');
@@ -306,14 +397,88 @@ async function openBook(b,autoplay){current=b;const p=Playback.normalizeProgress
  $('nowDesc').textContent=Meta.cleanDesc(b.desc||'');window.scrollTo(0,0);
  const cov=$('nowCover');cov.style.backgroundImage=b.coverUrl?"url('"+b.coverUrl+"')":'';
  cov.innerHTML=b.coverUrl?'':'<span>'+(b.title||'?').charAt(0)+'</span>';
- renderTracks();updateDownloadUi();await loadTrack(trackIdx,p.currentTimeSeconds||0,!!autoplay);}
+ renderTracks();updateDownloadUi();updateChapterUi();ensureChapters(b);
+ await loadTrack(trackIdx,jump?(startSec||0):(p.currentTimeSeconds||0),!!autoplay);}
+function metaMode(b){return !!(b&&b.metaChapters&&b.metaChapters.length>1&&(b.tracks||[]).length===1);}
+function chapterScale(){return current?Chapters.scaleFor(audio.duration,current.chapterDurationSec):1;}
+function currentMetaIdx(){return metaMode(current)
+ ?Chapters.chapterAt(current.metaChapters,audio.currentTime||0,chapterScale()):-1;}
+async function seekChapter(e){if(!current)return;
+ const target=(e.startSec||0)*chapterScale();
+ if(audio.src&&trackIdx===0&&audio.readyState>=1){
+  audio.currentTime=target;audio.play();renderTracks();}
+ else await loadTrack(0,e.startSec||0,true);}
 function renderTracks(){const el=$('trackList');el.innerHTML='';
- current.tracks.forEach((t,i)=>{const b=document.createElement('button');
-  b.className='track'+(i===trackIdx?' current':'');b.textContent=(i+1)+'. '+BookSwitchScanner.cleanChapterLabel(t.label);
-  b.onclick=()=>loadTrack(i,0,true);el.appendChild(b);});
- $('nowTrack').textContent='Chapter '+(trackIdx+1)+' of '+current.tracks.length+' \u2014 '+BookSwitchScanner.cleanChapterLabel(current.tracks[trackIdx].label);
- $('miniTitle').textContent=current.title;$('miniTrack').textContent='Chapter '+(trackIdx+1)+' of '+current.tracks.length;
+ const q=$('chapterSearch')?$('chapterSearch').value:'';
+ const entries=Browse.filterChapters(current,q,l=>BookSwitchScanner.cleanChapterLabel(l));
+ const total=Browse.chapterEntries(current,l=>l).length;
+ $('chapterCount').textContent=q?entries.length+' of '+total+' chapters':'';
+ const meta=metaMode(current),curMeta=currentMetaIdx();
+ if(!entries.length)el.innerHTML='<p class="empty">No chapters match \u2014 try a number or different words.</p>';
+ for(const e of entries){const b=document.createElement('button');
+  const isCur=meta?(e.number-1===curMeta):(e.index===trackIdx);
+  b.className='track'+(isCur?' current':'');b.dataset.number=e.number;
+  if(isCur)b.setAttribute('aria-current','true');
+  const t=document.createElement('span');t.textContent=e.number+'. '+e.label;b.appendChild(t);
+  if(meta){const st=document.createElement('span');st.className='track-dur';
+   st.textContent=(current.chapterExact?'':'about ')+Chapters.fmtStart((e.startSec||0)*chapterScale());b.appendChild(st);}
+  else if(e.duration){const d=document.createElement('span');d.className='track-dur';d.textContent=e.duration;b.appendChild(d);}
+  if(isCur){const n=document.createElement('span');n.className='track-now';n.textContent='Playing chapter';b.appendChild(n);}
+  b.onclick=()=>meta?seekChapter(e):loadTrack(e.index,0,true);el.appendChild(b);}
+ updateNowTrack();
+ $('miniTitle').textContent=current.title;
  $('miniCover').style.backgroundImage=current.coverUrl?"url('"+current.coverUrl+"')":'';}
+function updateNowTrack(){if(!current)return;
+ if(metaMode(current)){const i=Math.max(0,currentMetaIdx());
+  $('nowTrack').textContent='Chapter '+(i+1)+' of '+current.metaChapters.length+' \u2014 '+current.metaChapters[i].title;
+  $('miniTrack').textContent='Chapter '+(i+1)+' of '+current.metaChapters.length;}
+ else{$('nowTrack').textContent='Chapter '+(trackIdx+1)+' of '+current.tracks.length+' \u2014 '+BookSwitchScanner.cleanChapterLabel(current.tracks[trackIdx].label);
+  $('miniTrack').textContent='Chapter '+(trackIdx+1)+' of '+current.tracks.length;}}
+$('chapterSearch').oninput=()=>{if(current)renderTracks();};
+// Online chapters for single-file books (Audible/Audnexus exact offsets,
+// Open Library TOC proportional). Background, cached, never blocks play.
+const chapterFetching=new Set();
+function chapterStatusText(b){
+ if(metaMode(b))return b.metaChapters.length+' chapters from '+(b.chapterSource||'online')
+  +(b.chapterExact?' \u00b7 exact start times':' \u00b7 start times are approximate');
+ if((b.tracks||[]).length>1)return '';
+ const c=store.chapterCache[Meta.stableBookId(b)];
+ if(c&&c.none)return 'No chapter list found online for this book \u2014 it plays as one file. Tap Find chapters online to try again.';
+ return '';}
+function updateChapterUi(){if(!current)return;
+ $('chapterStatus').textContent=chapterStatusText(current);
+ $('findChaptersBtn').hidden=!((current.tracks||[]).length===1&&!current.startFraction);}
+async function ensureChapters(b,force){if(!b||demo)return;
+ if(!force&&!Chapters.needsChapters(b)){if(current===b)updateChapterUi();return;}
+ if((b.tracks||[]).length!==1||b.startFraction)return;
+ const key=Meta.stableBookId(b);
+ if(chapterFetching.has(key))return;
+ const cache=store.chapterCache,cached=cache[key];
+ if(!force&&cached&&cached.none&&Date.now()-(cached.at||0)<7*864e5){
+  if(current===b)updateChapterUi();return;}
+ chapterFetching.add(key);
+ if(current===b)$('chapterStatus').textContent='Finding chapters online\u2026';
+ try{const r=await Chapters.fetchChapters(b,fetchJson);
+  const fresh=store.chapterCache;
+  if(r.chapters&&r.chapters.length>1){
+   fresh[key]={chapters:r.chapters,source:r.source,exact:r.exact,
+    asin:r.asin||'',durationSec:r.durationSec||0,at:Date.now()};
+   for(const x of books)if(Meta.stableBookId(x)===key){
+    x.metaChapters=r.chapters;x.chapterSource=r.source;
+    x.chapterExact=r.exact;x.chapterDurationSec=r.durationSec||0;
+    if(r.asin)x.asin=r.asin;}
+   store.library=books;render();
+  }else fresh[key]={none:true,at:Date.now()};
+  store.chapterCache=fresh;
+ }catch(e){/* offline/CORS: leave uncached so a later open retries */}
+ finally{chapterFetching.delete(key);
+  if(current&&Meta.stableBookId(current)===key){renderTracks();updateChapterUi();}}}
+$('findChaptersBtn').onclick=()=>{if(current)ensureChapters(current,true);};
+let chapterSweepStarted=false;
+async function chapterSweep(){if(chapterSweepStarted||demo)return;chapterSweepStarted=true;
+ const todo=books.filter(b=>Chapters.needsChapters(b)).slice(0,60);
+ for(const b of todo){await ensureChapters(b);
+  await new Promise(r=>setTimeout(r,800));}}
 async function loadTrack(i,pos,autoplay){trackIdx=i;renderTracks();
  if(demo){$('nowTrack').textContent+=' (demo \u2014 connect Premiumize to listen)';return;}
  try{let src='';
@@ -322,7 +487,7 @@ async function loadTrack(i,pos,autoplay){trackIdx=i;renderTracks();
     objectUrl=URL.createObjectURL(blob);src=objectUrl;}}catch(e){}
   audio.src=src||await pmResolve(current.tracks[i].id);
   audio.addEventListener('loadedmetadata',()=>{
-   if(pos)audio.currentTime=pos;
+   if(pos)audio.currentTime=current.metaChapters?pos*Chapters.scaleFor(audio.duration,current.chapterDurationSec):pos;
    else if(current.startFraction&&audio.duration&&!store.progress[current.id])
     audio.currentTime=audio.duration*current.startFraction;},{once:true});
   if(autoplay)audio.play();
@@ -338,7 +503,16 @@ const toggle=()=>audio.paused?audio.play():audio.pause();
 $('playBtn').onclick=toggle;$('miniPlay').onclick=toggle;
 audio.onplay=()=>{$('playBtn').classList.add('playing');$('miniPlay').classList.add('playing');};
 audio.onpause=()=>{$('playBtn').classList.remove('playing');$('miniPlay').classList.remove('playing');saveProgress();};
-audio.ontimeupdate=()=>{if(audio.duration)$('seek').value=Math.round(audio.currentTime/audio.duration*1000);
+let lastMetaIdx=-1;
+audio.ontimeupdate=()=>{if(metaMode(current)){const i=currentMetaIdx();
+  if(i!==lastMetaIdx){lastMetaIdx=i;updateNowTrack();
+   document.querySelectorAll('#trackList .track').forEach(el=>{
+    const on=Number(el.dataset.number)===i+1;
+    el.classList.toggle('current',on);
+    const tag=el.querySelector('.track-now');
+    if(on&&!tag){const n=document.createElement('span');n.className='track-now';n.textContent='Playing chapter';el.appendChild(n);}
+    if(!on&&tag)tag.remove();});}}
+ if(audio.duration)$('seek').value=Math.round(audio.currentTime/audio.duration*1000);
  $('elapsed').textContent=fmt(audio.currentTime);
  $('remaining').textContent=audio.duration?'-'+fmt(audio.duration-audio.currentTime):'';
  if(sleepAt&&Date.now()>sleepAt){audio.pause();sleepAt=0;$('sleepBtn').textContent='Sleep timer off';}
@@ -347,8 +521,8 @@ audio.onended=()=>{if(trackIdx+1<current.tracks.length)loadTrack(trackIdx+1,0,tr
 $('seek').oninput=e=>{if(audio.duration)audio.currentTime=e.target.value/1000*audio.duration;};
 $('back30Btn').onclick=()=>audio.currentTime=Math.max(0,audio.currentTime-30);
 $('fwd30Btn').onclick=()=>audio.currentTime+=30;
-$('prevBtn').onclick=()=>trackIdx>0&&loadTrack(trackIdx-1,0,true);
-$('nextBtn').onclick=()=>trackIdx+1<current.tracks.length&&loadTrack(trackIdx+1,0,true);
+$('prevBtn').onclick=()=>{if(metaMode(current)){const i=currentMetaIdx();const e=Browse.chapterEntries(current,l=>l)[Math.max(0,i-1)];if(e)seekChapter(e);}else if(trackIdx>0)loadTrack(trackIdx-1,0,true);};
+$('nextBtn').onclick=()=>{if(metaMode(current)){const i=currentMetaIdx();const e=Browse.chapterEntries(current,l=>l)[Math.min(current.metaChapters.length-1,i+1)];if(e)seekChapter(e);}else if(trackIdx+1<current.tracks.length)loadTrack(trackIdx+1,0,true);};
 const SPEEDS=[1,1.25,1.5,0.75];let speedIdx=0;
 $('speedBtn').onclick=()=>{speedIdx=(speedIdx+1)%SPEEDS.length;audio.playbackRate=SPEEDS[speedIdx];
  $('speedBtn').textContent='Speed '+SPEEDS[speedIdx]+'x';};
@@ -366,7 +540,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=8').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=9').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 render();loadOfflineIndex();
 (function restoreLast(){const cont=Playback.continueList(books,store.progress,1);
  if(cont.length){current=cont[0];
@@ -377,3 +551,4 @@ if(store.k&&store.folder){$('rescanBtn').hidden=false;$('status').textContent=bo
 else if(!books.length)showSetup();
 if(books.length)$('status').textContent=books.length+' audiobooks (saved)';
 setTimeout(()=>{if(books.length&&store.k&&!scanning)enrichMeta();},3000);
+setTimeout(()=>{if(books.length)chapterSweep();},6000);

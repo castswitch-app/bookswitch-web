@@ -1,8 +1,8 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>BookSwitch Audiobooks</title>
-<link rel="manifest" href="manifest.webmanifest?v=8"><link rel="icon" href="favicon.ico?v=8" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=8"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png?v=8"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=8"><meta name="theme-color" content="#000000">
-<link rel="stylesheet" href="styles.css?v=8"><style>[hidden]{display:none!important}.brand{display:flex;gap:12px;align-items:center}.brand svg,.brand img{width:44px;height:44px;flex:none;border-radius:10px}</style></head><body>
-<header><div class="brand"><img src="icon-192.png?v=8" onerror="this.onerror=null;this.src='logo.svg?v=8'" alt="BookSwitch Audiobooks logo" width="44" height="44"><div><h1>BookSwitch</h1><p>Audiobooks</p></div></div>
+<link rel="manifest" href="manifest.webmanifest?v=9"><link rel="icon" href="favicon.ico?v=9" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=9"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png?v=9"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=9"><meta name="theme-color" content="#000000">
+<link rel="stylesheet" href="styles.css?v=9"><style>[hidden]{display:none!important}.brand{display:flex;gap:12px;align-items:center}.brand svg,.brand img{width:44px;height:44px;flex:none;border-radius:10px}</style></head><body>
+<header><div class="brand"><img src="icon-192.png?v=9" onerror="this.onerror=null;this.src='logo.svg?v=9'" alt="BookSwitch Audiobooks logo" width="44" height="44"><div><h1>BookSwitch</h1><p>Audiobooks</p></div></div>
 <div class="headbtns"><button id="fixBtn" class="chip" hidden>Fix matches</button><button id="refreshMetaBtn" class="chip" hidden>Refresh metadata</button><button id="rescanBtn" class="chip" hidden>Rescan</button><button id="offlineBtn" class="chip" aria-pressed="false">Offline / Downloaded</button><button id="settingsBtn" class="chip">Grown-ups</button></div></header>
 <section id="setup" class="panel" hidden><h2>Connect Premiumize</h2>
 <p>Enter the Premiumize API key / PIN. Stored only in this browser.</p>
@@ -13,6 +13,7 @@
 <button id="demoBtn" class="chip">Try the demo library</button> <button id="disconnectBtn" class="chip danger">Disconnect &amp; clear key</button></section>
 <main id="library"><div class="toolbar"><input id="search" type="search" placeholder="Search books" aria-label="Search books">
 <div id="status" role="status"></div></div>
+<nav id="browseTabs" aria-label="Browse"><button class="btab" data-view="library" aria-pressed="true">Library</button><button class="btab" data-view="series" aria-pressed="false">Series</button><button class="btab" data-view="authors" aria-pressed="false">Authors</button></nav>
 <div id="scanbar" hidden><div class="bar"><i id="scanfill"></i></div><span id="scantext"></span><button id="retryBtn" class="chip" hidden>Retry scan</button></div>
 <section id="continueWrap" hidden><h2 class="shelf">Continue Listening</h2><div id="continueRow" class="row"></div></section>
 <div id="grid"></div></main>
@@ -28,7 +29,7 @@
 <button id="fwd30Btn" class="ctl wide" aria-label="Forward 30 seconds">+30s</button>
 <button id="nextBtn" class="ctl" aria-label="Next chapter"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 5l9 7-9 7z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button></div>
 <div class="controls sub"><button id="speedBtn" class="chip">Speed 1x</button><button id="sleepBtn" class="chip">Sleep timer off</button></div>
-<h3>Chapters</h3><div id="trackList"></div></section>
+<h3>Chapters</h3><div class="chapterfind"><input id="chapterSearch" type="search" placeholder="Find a chapter — number or words" aria-label="Find a chapter"><span id="chapterCount" role="status"></span></div><p id="chapterStatus" role="status"></p><div class="controls sub"><button id="findChaptersBtn" class="chip" hidden>Find chapters online</button></div><div id="trackList"></div></section>
 <div id="mini" hidden><div id="miniCover" class="cover mini-cover"></div><div class="mini-meta"><strong id="miniTitle"></strong><span id="miniTrack"></span></div>
 <button id="miniPlay" class="ctl play small" aria-label="Play or pause"></button></div>
 <div id="fixModal" hidden><div class="fixbox"><div class="fixhead"><h2 id="fixTitle">Fix matches</h2><button id="fixClose" class="chip">Close</button></div>
@@ -38,4 +39,4 @@
 <div id="editBox" hidden><label>Title <input id="editTitle"></label><label>Author <input id="editAuthor"></label><label>Series <input id="editSeries"></label><label>Book number <input id="editNo" type="number" step="0.5"></label><button id="editSave" class="primary big">Save</button></div>
 </div></div>
 <audio id="audio" preload="metadata"></audio>
-<script src="scanner.js?v=8"></script><script src="meta.js?v=8"></script><script src="scanflow.js?v=8"></script><script src="playback.js?v=8"></script><script src="offline.js?v=8"></script><script src="app.js?v=8"></script></body></html>
+<script src="scanner.js?v=9"></script><script src="meta.js?v=9"></script><script src="scanflow.js?v=9"></script><script src="playback.js?v=9"></script><script src="offline.js?v=9"></script><script src="browse.js?v=9"></script><script src="chapters.js?v=9"></script><script src="app.js?v=9"></script></body></html>
