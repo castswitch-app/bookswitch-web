@@ -13,7 +13,7 @@ let books=(window.BookSwitchScan?BookSwitchScan.normalizeLibrary(store.library):
 let offlineOnly=false,offlineRecords=[],objectUrl='';const downloading=new Set();
 let view='library',detail=null; // browse: library | series | authors, detail={type,key}
 const audio=$('audio'),linkCache=new Map();
-const Meta=window.BookSwitchMeta,Playback=window.BookSwitchPlayback,Offline=window.BookSwitchOffline,Browse=window.BookSwitchBrowse,Chapters=window.BookSwitchChapters;
+const Themes=window.BookSwitchThemes,Meta=window.BookSwitchMeta,Playback=window.BookSwitchPlayback,Offline=window.BookSwitchOffline,Browse=window.BookSwitchBrowse,Chapters=window.BookSwitchChapters;
 function applyCoverOverrides(list){const cov=store.coverOverrides;
  for(const b of list){const url=cov[Meta.stableBookId(b)]||cov[b.id];
   if(url){b.coverUrl=url;b.coverManual=true;}}return list;}
@@ -267,6 +267,19 @@ $('disconnectBtn').onclick=()=>{store.k='';localStorage.removeItem('pm_folder');
 function showSetup(){$('setup').hidden=false;$('apikey').value=store.k;}
 $('settingsBtn').onclick=()=>{$('setup').hidden=!$('setup').hidden;$('apikey').value=store.k;};
 $('rescanBtn').onclick=scan;
+// Theme quick button (Android contrast icon): silent cycle, in place,
+// scroll + playback untouched. Specialist themes via Grown-ups picker.
+function syncThemeUi(){const t=Themes.current();
+ $('themeBtn').title='Cycle theme colour \u2014 '+Themes.themeLabel(t);
+ $('themeBtn').setAttribute('aria-label','Cycle theme colour, current '+Themes.themeLabel(t));
+ if($('themeSelect').options.length)$('themeSelect').value=t;}
+(function initThemes(){const sel=$('themeSelect');
+ for(const t of Themes.ALL){const o=document.createElement('option');o.value=t;
+  o.textContent=Themes.themeLabel(t)+(Themes.SPECIALIST.includes(t)?' (specialist)':'');
+  sel.appendChild(o);}
+ sel.onchange=()=>{Themes.apply(sel.value);syncThemeUi();};
+ $('themeBtn').onclick=()=>{Themes.cycle();syncThemeUi();};
+ syncThemeUi();})();
 // Library: series shelves, continue listening, dedupe already in scan
 function fmt(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 function card(b,cont){const raw=store.progress[b.id];
@@ -394,7 +407,10 @@ async function openBook(b,autoplay,chapterIdx,startSec){current=b;const p=Playba
  $('nowMeta').textContent=[b.narrator?'Narrated by '+b.narrator:'',b.edition||'',
   b.year||'',b.durationMin?Math.floor(b.durationMin/60)+'h '+(b.durationMin%60)+'m':'',
   b.conf?'match '+b.conf+'%':'',b.matchSource||''].filter(Boolean).join(' · ');
- $('nowDesc').textContent=Meta.cleanDesc(b.desc||'');window.scrollTo(0,0);
+ const desc=Meta.cleanDesc(b.desc||'');$('nowDesc').textContent=desc;
+ $('nowDesc').classList.remove('expanded');$('descBtn').textContent='More';
+ $('descBtn').hidden=desc.length<220;document.body.classList.add('in-player');
+ window.scrollTo(0,0);
  const cov=$('nowCover');cov.style.backgroundImage=b.coverUrl?"url('"+b.coverUrl+"')":'';
  cov.innerHTML=b.coverUrl?'':'<span>'+(b.title||'?').charAt(0)+'</span>';
  renderTracks();updateDownloadUi();updateChapterUi();ensureChapters(b);
@@ -529,8 +545,9 @@ $('speedBtn').onclick=()=>{speedIdx=(speedIdx+1)%SPEEDS.length;audio.playbackRat
 const SLEEPS=[0,15,30,45,60];let sleepIdx=0;
 $('sleepBtn').onclick=()=>{sleepIdx=(sleepIdx+1)%SLEEPS.length;const m=SLEEPS[sleepIdx];
  sleepAt=m?Date.now()+m*60000:0;$('sleepBtn').textContent=m?'Sleep in '+m+' min':'Sleep timer off';};
-$('backBtn').onclick=()=>{saveProgress();$('player').hidden=true;$('library').hidden=false;
+$('backBtn').onclick=()=>{saveProgress();$('player').hidden=true;$('library').hidden=false;document.body.classList.remove('in-player');
  if(current)$('mini').hidden=false;render();};
+$('descBtn').onclick=()=>{const ex=$('nowDesc').classList.toggle('expanded');$('descBtn').textContent=ex?'Less':'More';};
 $('mini').onclick=e=>{if(e.target.id!=='miniPlay'&&current)openBook(current);};
 $('demoBtn').onclick=()=>{demo=true;
  const F=(name,children)=>({name,type:'folder',id:'demo-'+name,children});
@@ -540,7 +557,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=9').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=10').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 render();loadOfflineIndex();
 (function restoreLast(){const cont=Playback.continueList(books,store.progress,1);
  if(cont.length){current=cont[0];
