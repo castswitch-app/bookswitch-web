@@ -1,8 +1,10 @@
 'use strict';
 const $=id=>document.getElementById(id);
+const PlaybackKey=(window.BookSwitchPlayback&&BookSwitchPlayback.PROGRESS_KEY)||'bookswitch_listening_progress_v1';
 const store={get k(){return localStorage.getItem('pm_apikey')||''},set k(v){v?localStorage.setItem('pm_apikey',v):localStorage.removeItem('pm_apikey')},
 get folder(){try{return JSON.parse(localStorage.getItem('pm_folder')||'null')}catch{return null}},set folder(v){localStorage.setItem('pm_folder',JSON.stringify(v))},
 get progress(){try{return JSON.parse(localStorage.getItem('progress')||'{}')}catch{return{}}},set progress(v){localStorage.setItem('progress',JSON.stringify(v))},
+get listeningProgress(){try{return JSON.parse(localStorage.getItem(PlaybackKey)||'{}')}catch{return{}}},set listeningProgress(v){localStorage.setItem(PlaybackKey,JSON.stringify(v))},
 get library(){try{return JSON.parse(localStorage.getItem('library')||'[]')}catch{return[]}},set library(v){localStorage.setItem('library',JSON.stringify(v))},
 get covers(){try{return JSON.parse(localStorage.getItem('covers')||'{}')}catch{return{}}},set covers(v){localStorage.setItem('covers',JSON.stringify(v))},
 get overrides(){try{return JSON.parse(localStorage.getItem('meta_overrides')||'{}')}catch{return{}}},set overrides(v){localStorage.setItem('meta_overrides',JSON.stringify(v))},
@@ -13,6 +15,7 @@ let books=(window.BookSwitchScan?BookSwitchScan.normalizeLibrary(store.library):
 let offlineOnly=false,offlineRecords=[],objectUrl='';const downloading=new Set();
 let view='library',detail=null; // browse: library | series | authors, detail={type,key}
 const audio=$('audio'),linkCache=new Map();
+let loadedKey='',loadedTrackId='',loadedSrc='',loadToken=0; // single persistent <audio> (in index.html, outside routing)
 const Themes=window.BookSwitchThemes,Meta=window.BookSwitchMeta,Playback=window.BookSwitchPlayback,Offline=window.BookSwitchOffline,Browse=window.BookSwitchBrowse,Chapters=window.BookSwitchChapters;
 function applyCoverOverrides(list){const cov=store.coverOverrides;
  for(const b of list){const url=cov[Meta.stableBookId(b)]||cov[b.id];
@@ -30,6 +33,13 @@ function applyChapterCache(list){const cache=store.chapterCache;
 function tidy(list){return applyChapterCache(applyOverrides(Meta.dedupeBooks(list)));}
 try{books=tidy(books);}catch(e){console.warn('tidy saved library',e);}
 const savedBooks=books.slice();
+// Progress: version-independent slug-keyed map; migrate legacy id-keyed
+// records in, never clear on update/rescan. Newest record wins.
+function migrateProgressStore(){try{const merged=Playback.migrateProgress(books,store.progress,store.listeningProgress);
+ store.listeningProgress=merged;return merged;}catch(e){console.warn('progress migrate',e);return store.listeningProgress;}}
+function progressForBook(b){return Playback.progressFor(b,store.listeningProgress)||Playback.progressFor(b,store.progress);}
+function progressById(){const m={};for(const b of books){const pr=progressForBook(b);if(pr)m[b.id]=pr;}return m;}
+migrateProgressStore();
 async function fetchJson(url,ms=15000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
  try{const r=await fetch(url,{signal:c.signal});return await r.json();}
  catch(e){if(e.name==='AbortError'){const x=new Error('timed out');x.code='timeout';throw x;}throw e;}
@@ -55,11 +65,11 @@ async function scan(){const f=store.folder;if(!f)return showSetup();if(scanning)
  try{const res=await BookSwitchScan.scanLibrary({rootId:f.id,rootName:f.name,concurrency:6,timeoutMs:15000,
    deadlineMs:90000,listFolder:async id=>(await pmApi('folder/list'+(id?'?id='+encodeURIComponent(id):''))).content||[],
    scanTreeFn:t=>BookSwitchScanner.scanTree(t),skipFolder:n=>BookSwitchScanner.isTimestampFolder(n),
-   onProgress:p=>{lastFolders=p.folders;if(p.partial&&p.partial.length){books=tidy(p.partial);lastFound=books.length;render();}
+   onProgress:p=>{lastFolders=p.folders;if(p.partial&&p.partial.length){books=tidy(p.partial);migrateProgressStore();lastFound=books.length;render();}
      $('scantext').textContent='Scanning… '+p.folders+' folders checked, '+p.books+' books found'+(p.failed?' ('+p.failed+' folders skipped)':'');
      $('scanfill').style.width=Math.min(92,8+p.folders)+'%' ;}});
   const found=tidy(res.books);
-  if(found.length){books=found;store.library=books;}
+  if(found.length){books=found;store.library=books;migrateProgressStore();}
   else if(savedBooks.length){books=savedBooks;
    $('scantext').textContent='Scan found nothing new — showing your '+books.length+' saved audiobooks. Tap Rescan to retry.';
    $('retryBtn').hidden=false;$('status').textContent=books.length+' audiobooks (saved)';render();return;}
@@ -262,7 +272,7 @@ $('connectBtn').onclick=()=>{store.k=$('apikey').value.trim();
  pickStack=[{id:'',name:'Premiumize'}];showPicker();};
 $('folderUpBtn').onclick=()=>{if(pickStack.length>1)pickStack.pop();showPicker();};
 $('useFolderBtn').onclick=()=>{store.folder=pickStack[pickStack.length-1];$('setup').hidden=true;$('rescanBtn').hidden=false;demo=false;scan();};
-$('disconnectBtn').onclick=()=>{store.k='';localStorage.removeItem('pm_folder');localStorage.removeItem('library');books=[];render();
+$('disconnectBtn').onclick=()=>{saveProgress();store.k=''; // listening progress deliberately keptlocalStorage.removeItem('pm_folder');localStorage.removeItem('library');books=[];render();
  $('setupMsg').textContent='Disconnected. Key cleared from this browser.';};
 function showSetup(){$('setup').hidden=false;$('apikey').value=store.k;}
 $('settingsBtn').onclick=()=>{$('setup').hidden=!$('setup').hidden;$('apikey').value=store.k;};
@@ -282,7 +292,7 @@ function syncThemeUi(){const t=Themes.current();
  syncThemeUi();})();
 // Library: series shelves, continue listening, dedupe already in scan
 function fmt(s){s=Math.max(0,Math.floor(s||0));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
-function card(b,cont){const raw=store.progress[b.id];
+function card(b,cont){const raw=progressForBook(b);
  const p=Playback.normalizeProgress(raw);const el=document.createElement('button');el.className='card';
  const frac=Playback.progressFrac(raw,(b.tracks||[]).length);
  const st=offlineState(b);
@@ -350,12 +360,13 @@ function render(){const q=$('search').value.trim();
   :view==='authors'?'Search authors or books':'Search books or chapters';
  let base=books.slice();
  if(offlineOnly)base=base.filter(b=>offlineState(b).downloaded>0);
- const cont=Playback.continueList(books,store.progress,10);
+ const progById=progressById();
+ const cont=Playback.continueList(books,store.listeningProgress,10);
  $('continueWrap').hidden=!cont.length||!!q||offlineOnly||view!=='library'||!!detail;
  const row=$('continueRow');row.innerHTML='';cont.forEach(b=>row.appendChild(card(b,true)));
  const grid=$('grid');grid.innerHTML='';
  if(detail&&detail.type==='series'){
-  const g=Browse.groupSeries(base,store.progress,'').find(x=>x.key===detail.key);
+  const g=Browse.groupSeries(base,progById,'').find(x=>x.key===detail.key);
   if(!g){detail=null;return render();}
   detailHead(grid,g.name,(g.author||'')+' \u00b7 '+g.count+' book'+(g.count===1?'':'s')
    +(g.progress.label?' \u00b7 '+g.progress.label:''),'All series');
@@ -363,7 +374,7 @@ function render(){const q=$('search').value.trim();
   if(items.length)shelfInto(grid,'Books in order',items);
   else grid.insertAdjacentHTML('beforeend','<p class="empty">No books match that search.</p>');
  }else if(detail&&detail.type==='authors'){
-  const g=Browse.groupAuthors(base,store.progress,'').find(x=>x.key===detail.key);
+  const g=Browse.groupAuthors(base,progById,'').find(x=>x.key===detail.key);
   if(!g){detail=null;return render();}
   detailHead(grid,g.name,g.count+' book'+(g.count===1?'':'s')
    +(g.seriesCount?' \u00b7 '+g.seriesCount+' series':''),'All authors');
@@ -372,13 +383,13 @@ function render(){const q=$('search').value.trim();
   if(sections.length)sections.forEach(sec=>shelfInto(grid,sec.name,sec.books));
   else grid.insertAdjacentHTML('beforeend','<p class="empty">No books match that search.</p>');
  }else if(view==='series'){
-  const groups=Browse.groupSeries(base,store.progress,q);
+  const groups=Browse.groupSeries(base,progById,q);
   const h=document.createElement('h2');h.className='shelf';h.textContent='Series';grid.appendChild(h);
   if(groups.length){const g=document.createElement('div');g.className='grid browse-grid';
    groups.forEach(x=>g.appendChild(browseCard(x,'series')));grid.appendChild(g);}
   else grid.insertAdjacentHTML('beforeend','<p class="empty">'+(q?'No series match that search.':'No series yet — books with a series will appear here.')+'</p>');
  }else if(view==='authors'){
-  const groups=Browse.groupAuthors(base,store.progress,q);
+  const groups=Browse.groupAuthors(base,progById,q);
   const h=document.createElement('h2');h.className='shelf';h.textContent='Authors';grid.appendChild(h);
   if(groups.length){const g=document.createElement('div');g.className='grid browse-grid';
    groups.forEach(x=>g.appendChild(browseCard(x,'authors')));grid.appendChild(g);}
@@ -397,9 +408,11 @@ document.querySelectorAll('#browseTabs .btab').forEach(t=>t.onclick=()=>{
  view=t.dataset.view;detail=null;render();window.scrollTo(0,0);});
 $('search').oninput=render;
 // Player + mini-player
-async function openBook(b,autoplay,chapterIdx,startSec){current=b;const p=Playback.normalizeProgress(store.progress[b.id])||{};
+async function openBook(b,autoplay,chapterIdx,startSec){current=b;const p=progressForBook(b)||{};
  const jump=chapterIdx!==undefined&&chapterIdx!==null;
- trackIdx=jump?Math.min(chapterIdx,b.tracks.length-1):Math.min(p.chapterIndex||0,b.tracks.length-1);
+ const sameLoaded=!demo&&!!audio.src&&loadedKey===Playback.stableKey(b)&&loadedTrackId===(b.tracks[trackIdx]&&b.tracks[trackIdx].id);
+ trackIdx=jump?Math.min(chapterIdx,b.tracks.length-1)
+  :sameLoaded?trackIdx:Math.min(p.chapterIndex||0,b.tracks.length-1);
  $('chapterSearch').value='';
  $('library').hidden=true;$('player').hidden=false;$('mini').hidden=true;
  $('nowTitle').textContent=b.title;
@@ -414,6 +427,9 @@ async function openBook(b,autoplay,chapterIdx,startSec){current=b;const p=Playba
  const cov=$('nowCover');cov.style.backgroundImage=b.coverUrl?"url('"+b.coverUrl+"')":'';
  cov.innerHTML=b.coverUrl?'':'<span>'+(b.title||'?').charAt(0)+'</span>';
  renderTracks();updateDownloadUi();updateChapterUi();ensureChapters(b);
+ // Already playing/loaded this exact book+track: never reload src,
+ // never pause — just show the player around the live audio.
+ if(sameLoaded&&!jump){syncPlayerUi();if(autoplay&&audio.paused)audio.play().catch(()=>{});return;}
  await loadTrack(trackIdx,jump?(startSec||0):(p.currentTimeSeconds||0),!!autoplay);}
 function metaMode(b){return !!(b&&b.metaChapters&&b.metaChapters.length>1&&(b.tracks||[]).length===1);}
 function chapterScale(){return current?Chapters.scaleFor(audio.duration,current.chapterDurationSec):1;}
@@ -421,8 +437,9 @@ function currentMetaIdx(){return metaMode(current)
  ?Chapters.chapterAt(current.metaChapters,audio.currentTime||0,chapterScale()):-1;}
 async function seekChapter(e){if(!current)return;
  const target=(e.startSec||0)*chapterScale();
+ updateNowTrack(e.number-1); // header updates immediately on select
  if(audio.src&&trackIdx===0&&audio.readyState>=1){
-  audio.currentTime=target;audio.play();renderTracks();}
+  audio.currentTime=target;audio.play();renderTracks();saveProgress();}
  else await loadTrack(0,e.startSec||0,true);}
 function renderTracks(){const el=$('trackList');el.innerHTML='';
  const q=$('chapterSearch')?$('chapterSearch').value:'';
@@ -439,13 +456,13 @@ function renderTracks(){const el=$('trackList');el.innerHTML='';
   if(meta){const st=document.createElement('span');st.className='track-dur';
    st.textContent=(current.chapterExact?'':'about ')+Chapters.fmtStart((e.startSec||0)*chapterScale());b.appendChild(st);}
   else if(e.duration){const d=document.createElement('span');d.className='track-dur';d.textContent=e.duration;b.appendChild(d);}
-  if(isCur){const n=document.createElement('span');n.className='track-now';n.textContent='Playing chapter';b.appendChild(n);}
+  if(isCur){const n=document.createElement('span');n.className='track-now';n.textContent='Now playing';b.appendChild(n);}
   b.onclick=()=>meta?seekChapter(e):loadTrack(e.index,0,true);el.appendChild(b);}
  updateNowTrack();
  $('miniTitle').textContent=current.title;
  $('miniCover').style.backgroundImage=current.coverUrl?"url('"+current.coverUrl+"')":'';}
-function updateNowTrack(){if(!current)return;
- if(metaMode(current)){const i=Math.max(0,currentMetaIdx());
+function updateNowTrack(metaOverride){if(!current)return;
+ if(metaMode(current)){const i=Math.max(0,metaOverride!==undefined?metaOverride:currentMetaIdx());
   $('nowTrack').textContent='Chapter '+(i+1)+' of '+current.metaChapters.length+' \u2014 '+current.metaChapters[i].title;
   $('miniTrack').textContent='Chapter '+(i+1)+' of '+current.metaChapters.length;}
  else{$('nowTrack').textContent='Chapter '+(trackIdx+1)+' of '+current.tracks.length+' \u2014 '+BookSwitchScanner.cleanChapterLabel(current.tracks[trackIdx].label);
@@ -495,39 +512,66 @@ async function chapterSweep(){if(chapterSweepStarted||demo)return;chapterSweepSt
  const todo=books.filter(b=>Chapters.needsChapters(b)).slice(0,60);
  for(const b of todo){await ensureChapters(b);
   await new Promise(r=>setTimeout(r,800));}}
-async function loadTrack(i,pos,autoplay){trackIdx=i;renderTracks();
+async function loadTrack(i,pos,autoplay){trackIdx=i;renderTracks();updateNowTrack();
  if(demo){$('nowTrack').textContent+=' (demo \u2014 connect Premiumize to listen)';return;}
+ const track=current.tracks[i],bookKey=Playback.stableKey(current);
+ // Same book+track already loaded: seek/play only, never reload src.
+ if(!Playback.shouldReloadAudio({loadedSrc:audio.src,loadedKey,loadedTrackId,
+    bookKey,trackId:track.id,explicitJump:false})){
+  if(pos!==undefined&&pos!==null&&Math.abs((audio.currentTime||0)-pos)>2)
+   audio.currentTime=current.metaChapters?pos*Chapters.scaleFor(audio.duration,current.chapterDurationSec):pos;
+  if(autoplay&&audio.paused)audio.play().catch(()=>{});
+  saveProgress();return;}
+ const token=++loadToken;
  try{let src='';
-  try{const blob=await Offline.getBlob(current.id,current.tracks[i].id);
+  try{const blob=await Offline.getBlob(current.id,track.id);
    if(blob){if(objectUrl)URL.revokeObjectURL(objectUrl);
     objectUrl=URL.createObjectURL(blob);src=objectUrl;}}catch(e){}
-  audio.src=src||await pmResolve(current.tracks[i].id);
+  if(!src)src=await pmResolve(track.id);
+  if(token!==loadToken)return; // a newer load superseded this one
+  audio.src=src;loadedKey=bookKey;loadedTrackId=track.id;loadedSrc=src;
   audio.addEventListener('loadedmetadata',()=>{
    if(pos)audio.currentTime=current.metaChapters?pos*Chapters.scaleFor(audio.duration,current.chapterDurationSec):pos;
-   else if(current.startFraction&&audio.duration&&!store.progress[current.id])
-    audio.currentTime=audio.duration*current.startFraction;},{once:true});
-  if(autoplay)audio.play();
+   else if(current.startFraction&&audio.duration&&!progressForBook(current))
+    audio.currentTime=audio.duration*current.startFraction;
+   saveProgress();},{once:true});
+  if(autoplay)audio.play().catch(()=>{});
+  saveProgress();
  }catch(e){$('nowTrack').textContent='Could not load: '+BookSwitchScan.friendlyError(e);}}
-function saveProgress(){if(!current||demo)return;const prog=store.progress;
- prog[current.id]=Playback.makeProgress(current.tracks.length,trackIdx,
-  audio.currentTime||0,audio.duration||0,Date.now());store.progress=prog;}
-setInterval(()=>{if(current&&!audio.paused)saveProgress();},5000);
+function currentChapterTitle(){if(!current)return '';
+ if(metaMode(current)){const i=Math.max(0,currentMetaIdx());
+  return current.metaChapters[i]?current.metaChapters[i].title:'';}
+ return current.tracks[trackIdx]?BookSwitchScanner.cleanChapterLabel(current.tracks[trackIdx].label):'';}
+function saveProgress(){if(!current||demo)return;
+ const rec=Playback.makeProgress(current.tracks.length,trackIdx,
+  audio.currentTime||0,audio.duration||0,Date.now(),currentChapterTitle());
+ store.listeningProgress=Playback.recordProgress(store.listeningProgress,current,rec);
+ const prog=store.progress;prog[current.id]=rec;store.progress=prog;} // legacy sync
+setInterval(()=>{if(current&&!audio.paused)saveProgress();},3000);
 window.addEventListener('beforeunload',saveProgress);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveProgress();});
-audio.addEventListener('seeked',saveProgress);
+audio.addEventListener('seeked',()=>{updateNowTrack();syncChapterHighlight();saveProgress();});
+function syncPlayerUi(){if(audio.duration)$('seek').value=Math.round(audio.currentTime/audio.duration*1000);
+ $('elapsed').textContent=fmt(audio.currentTime);
+ $('remaining').textContent=audio.duration?'-'+fmt(audio.duration-audio.currentTime):'';
+ $('playBtn').classList.toggle('playing',!audio.paused);
+ $('miniPlay').classList.toggle('playing',!audio.paused);updateNowTrack();}
+function syncChapterHighlight(){const curNum=metaMode(current)?currentMetaIdx()+1:trackIdx+1;
+ document.querySelectorAll('#trackList .track').forEach(el=>{
+  const on=Number(el.dataset.number)===curNum;
+  el.classList.toggle('current',on);
+  if(on)el.setAttribute('aria-current','true');else el.removeAttribute('aria-current');
+  const tag=el.querySelector('.track-now');
+  if(on&&!tag){const n=document.createElement('span');n.className='track-now';n.textContent='Now playing';el.appendChild(n);}
+  if(!on&&tag)tag.remove();});}
 const toggle=()=>audio.paused?audio.play():audio.pause();
 $('playBtn').onclick=toggle;$('miniPlay').onclick=toggle;
 audio.onplay=()=>{$('playBtn').classList.add('playing');$('miniPlay').classList.add('playing');};
 audio.onpause=()=>{$('playBtn').classList.remove('playing');$('miniPlay').classList.remove('playing');saveProgress();};
-let lastMetaIdx=-1;
-audio.ontimeupdate=()=>{if(metaMode(current)){const i=currentMetaIdx();
-  if(i!==lastMetaIdx){lastMetaIdx=i;updateNowTrack();
-   document.querySelectorAll('#trackList .track').forEach(el=>{
-    const on=Number(el.dataset.number)===i+1;
-    el.classList.toggle('current',on);
-    const tag=el.querySelector('.track-now');
-    if(on&&!tag){const n=document.createElement('span');n.className='track-now';n.textContent='Playing chapter';el.appendChild(n);}
-    if(!on&&tag)tag.remove();});}}
+let lastMetaIdx=-1,lastTrackIdx=-1;
+audio.ontimeupdate=()=>{if(current){const i=metaMode(current)?currentMetaIdx():trackIdx;
+  if(i!==lastMetaIdx||trackIdx!==lastTrackIdx){lastMetaIdx=i;lastTrackIdx=trackIdx;
+   updateNowTrack();syncChapterHighlight();}}
  if(audio.duration)$('seek').value=Math.round(audio.currentTime/audio.duration*1000);
  $('elapsed').textContent=fmt(audio.currentTime);
  $('remaining').textContent=audio.duration?'-'+fmt(audio.duration-audio.currentTime):'';
@@ -557,11 +601,11 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=11').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=12').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 render();loadOfflineIndex();
-(function restoreLast(){const cont=Playback.continueList(books,store.progress,1);
+(function restoreLast(){const cont=Playback.continueList(books,store.listeningProgress,1);
  if(cont.length){current=cont[0];
-  const p=Playback.normalizeProgress(store.progress[current.id]);
+  const p=progressForBook(current)||{};
   trackIdx=Math.min(p.chapterIndex||0,current.tracks.length-1);
   renderTracks();$('mini').hidden=false;}})();
 if(store.k&&store.folder){$('rescanBtn').hidden=false;$('status').textContent=books.length?books.length+' audiobooks (saved) — rescanning…':'';scan();}
