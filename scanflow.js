@@ -5,9 +5,11 @@ function withTimeout(promise,ms,label){return Promise.race([promise,new Promise(
 async function pool(items,limit,fn){const out=new Array(items.length);let i=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(i<items.length){const k=i++;out[k]=await fn(items[k],k);}}));return out;}
 // listFolder(id)->content[] ; scanTreeFn(tree)->books ; onProgress({folders,books,partial})
 async function scanLibrary(opts){
- const {rootId,rootName,listFolder,scanTreeFn,onProgress,concurrency=6,timeoutMs=15000,maxDepth=7}=opts;
+ const {rootId,rootName,listFolder,scanTreeFn,onProgress,concurrency=6,timeoutMs=15000,maxDepth=7,deadlineMs=90000}=opts;
+ const deadline=Date.now()+deadlineMs;let timedOut=false;
+ if(onProgress)onProgress({folders:0,books:0,partial:[],failed:0,started:true});
  const cache=new Map();let folders=0,failed=0;const errors=[];
- async function list(id){if(cache.has(id))return cache.get(id);
+ async function list(id){if(Date.now()>deadline){timedOut=true;const e=new Error('Scan watchdog: overall time limit reached');e.code='watchdog';throw e;}if(cache.has(id))return cache.get(id);
   const p=withTimeout(Promise.resolve().then(()=>listFolder(id)),timeoutMs,'Premiumize folder list')
    .catch(e=>{cache.delete(id);throw e;});cache.set(id,p);return p;}
  async function tree(id,name,depth){
@@ -36,13 +38,32 @@ async function scanLibrary(opts){
  await pool(topFolders,concurrency,async x=>{
   const t=await tree(x.id,x.name,1);rootNode.children.push(t);emit();});
  emit();
- return{books,folders,failed,errors};
+ return{books,folders,failed,errors,timedOut};
 }
 function friendlyError(e){
  const m=(e&&e.message)||String(e);
+ if(e&&e.code==='watchdog')return 'Scan took too long and was stopped — showing books already found. Tap Rescan to retry.';
  if(e&&e.code==='timeout')return 'Premiumize took too long to reply. Check the connection and tap Rescan.';
  if(/failed to fetch|networkerror|load failed/i.test(m))
   return 'Premiumize blocked the browser call (CORS/network). Folder list may work but scanning cannot finish from this page — a proxy is needed. Tap Rescan to retry.';
  return m;}
-return{scanLibrary,pool,withTimeout,friendlyError};
+
+function normalizeLibrary(raw){
+ let list=raw;
+ if(typeof raw==='string'){try{list=JSON.parse(raw);}catch{return[];}}
+ if(list&&!Array.isArray(list))list=list.books||list.library||list.items||[];
+ if(!Array.isArray(list))return[];
+ return list.filter(b=>b&&(b.title||b.name)).map((b,i)=>{
+  let tracks=b.tracks||b.chapters||b.files||b.trackList||[];
+  if(!Array.isArray(tracks))tracks=[tracks];
+  tracks=tracks.map((t,j)=>typeof t==='string'?{id:t,name:t,label:t}:
+   {id:t.id||t.fileId||t.url||'',name:t.name||t.title||t.label||('Chapter '+(j+1)),label:t.label||t.name||t.title||('Chapter '+(j+1))})
+   .filter(t=>t.id||t.name);
+  return{...b,id:b.id||b.bookId||('saved-'+i+'-'+(b.title||b.name)),
+   title:b.title||b.name,author:b.author||'',series:b.series||'',
+   seriesNo:b.seriesNo||b.bookNumber||b.volume||0,
+   coverUrl:b.coverUrl||b.cover||b.image||'',tracks};
+ }).filter(b=>b.tracks.length);
+}
+return{scanLibrary,pool,withTimeout,friendlyError,normalizeLibrary};
 });

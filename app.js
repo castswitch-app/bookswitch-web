@@ -7,13 +7,14 @@ get library(){try{return JSON.parse(localStorage.getItem('library')||'[]')}catch
 get covers(){try{return JSON.parse(localStorage.getItem('covers')||'{}')}catch{return{}}},set covers(v){localStorage.setItem('covers',JSON.stringify(v))},
 get overrides(){try{return JSON.parse(localStorage.getItem('meta_overrides')||'{}')}catch{return{}}},set overrides(v){localStorage.setItem('meta_overrides',JSON.stringify(v))},
 get metaCache(){try{return JSON.parse(localStorage.getItem('meta_cache')||'{}')}catch{return{}}},set metaCache(v){localStorage.setItem('meta_cache',JSON.stringify(v))}};
-let books=store.library,current=null,trackIdx=0,sleepAt=0,demo=false,scanning=false;
+let books=(window.BookSwitchScan?BookSwitchScan.normalizeLibrary(store.library):store.library),current=null,trackIdx=0,sleepAt=0,demo=false,scanning=false;
 const audio=$('audio'),linkCache=new Map();
 const Meta=window.BookSwitchMeta;
 function applyOverrides(list){const ov=store.overrides;
  for(const b of list){const o=ov[b.id];if(o)Object.assign(b,o);}return list;}
 function tidy(list){return applyOverrides(Meta.dedupeBooks(list));}
-books=tidy(books);
+try{books=tidy(books);}catch(e){console.warn('tidy saved library',e);}
+const savedBooks=books.slice();
 async function fetchJson(url,ms=15000){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);
  try{const r=await fetch(url,{signal:c.signal});return await r.json();}
  catch(e){if(e.name==='AbortError'){const x=new Error('timed out');x.code='timeout';throw x;}throw e;}
@@ -30,21 +31,30 @@ async function pmResolve(id){if(linkCache.has(id))return linkCache.get(id);
 async function scan(){const f=store.folder;if(!f)return showSetup();if(scanning)return;scanning=true;
  $('scanbar').hidden=false;$('retryBtn').hidden=true;$('scanfill').style.width='8%';
  $('scantext').textContent='Scanning… 0 folders, '+books.length+' books so far';
- const started=Date.now();
+ $('status').textContent=books.length?books.length+' audiobooks (saved) — scanning…':'Scanning…';
+ render();
+ const started=Date.now();let lastFolders=0,lastFound=books.length;
+ const heartbeat=setInterval(()=>{if(scanning)$('scantext').textContent=
+   'Scanning… '+lastFolders+' folders checked, '+lastFound+' books found · '+
+   Math.round((Date.now()-started)/1000)+'s';},1000);
  try{const res=await BookSwitchScan.scanLibrary({rootId:f.id,rootName:f.name,concurrency:6,timeoutMs:15000,
-   listFolder:async id=>(await pmApi('folder/list'+(id?'?id='+encodeURIComponent(id):''))).content||[],
+   deadlineMs:90000,listFolder:async id=>(await pmApi('folder/list'+(id?'?id='+encodeURIComponent(id):''))).content||[],
    scanTreeFn:t=>BookSwitchScanner.scanTree(t),
-   onProgress:p=>{books=tidy(p.partial);render();
+   onProgress:p=>{lastFolders=p.folders;if(p.partial&&p.partial.length){books=tidy(p.partial);lastFound=books.length;render();}
      $('scantext').textContent='Scanning… '+p.folders+' folders checked, '+p.books+' books found'+(p.failed?' ('+p.failed+' folders skipped)':'');
      $('scanfill').style.width=Math.min(92,8+p.folders)+'%' ;}});
-  books=tidy(res.books);store.library=books;
+  const found=tidy(res.books);
+  if(found.length){books=found;store.library=books;}
+  else if(savedBooks.length){books=savedBooks;
+   $('scantext').textContent='Scan found nothing new — showing your '+books.length+' saved audiobooks. Tap Rescan to retry.';
+   $('retryBtn').hidden=false;$('status').textContent=books.length+' audiobooks (saved)';render();return;}
   $('scanfill').style.width='100%';
   $('scantext').textContent=books.length+' audiobooks · '+res.folders+' folders · '+Math.round((Date.now()-started)/1000)+'s'+(res.failed?' · '+res.failed+' folders could not be read':'');
   $('status').textContent=books.length+' audiobooks';render();enrichMeta();
   setTimeout(()=>{if(!scanning)$('scanbar').hidden=true;},4000);
  }catch(e){$('scantext').textContent='Scan stopped: '+BookSwitchScan.friendlyError(e)+(books.length?' Showing '+books.length+' books already found.':'');
   $('retryBtn').hidden=false;render();}
- finally{scanning=false;}}
+ finally{clearInterval(heartbeat);scanning=false;}}
 $('retryBtn').onclick=scan;
 // Metadata: full Android matching — dedupe, series/author detection,
 // Google Books + Open Library + iTunes + Audible candidates, confidence
@@ -201,7 +211,7 @@ function card(b){const p=store.progress[b.id];const el=document.createElement('b
  else cov.innerHTML='<span>'+(b.title||'?').trim().charAt(0).toUpperCase()+'</span>';
  el.querySelector('h3').textContent=b.title;
  el.querySelector('.au').textContent=b.author||'Unknown author';
- el.querySelector('.badge').textContent=(b.seriesNo?'Book '+b.seriesNo+' · ':'')+b.tracks.length+' chapter'+(b.tracks.length===1?'':'s')+(b.narrator?' · '+b.narrator.split(',')[0]:'');
+ el.querySelector('.badge').textContent=(b.seriesNo?'Book '+b.seriesNo+' · ':'')+(b.tracks||[]).length+' chapter'+((b.tracks||[]).length===1?'':'s')+(b.narrator?' · '+b.narrator.split(',')[0]:'');
  el.onclick=()=>openBook(b);return el;}
 function render(){const q=$('search').value.trim().toLowerCase();
  const list=books.filter(b=>!q||(b.title+' '+b.author+' '+b.series).toLowerCase().includes(q));
@@ -280,8 +290,9 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=4').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 render();
 if(store.k&&store.folder){$('rescanBtn').hidden=false;$('status').textContent=books.length?books.length+' audiobooks (saved) — rescanning…':'';scan();}
 else if(!books.length)showSetup();
-if(books.length&&store.k)enrichMeta();
+if(books.length)$('status').textContent=books.length+' audiobooks (saved)';
+setTimeout(()=>{if(books.length&&store.k&&!scanning)enrichMeta();},3000);
