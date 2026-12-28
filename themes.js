@@ -8,10 +8,12 @@
   else root.BookSwitchThemes = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const DEFAULT_THEME = 'cosmic';
-  const THEME_CYCLE = ["cosmic", "tangerine", "burnt", "amberfade", "miami", "miamisunset", "obsidian", "pink", "rosegold", "crimson", "wine", "violet", "ultraviolet", "lavender", "ocean", "royal", "lagoon", "teal", "emerald", "forest", "mint", "lime", "sunset", "oled", "original", "paper", "cream"];
+  const DEFAULT_THEME = 'maggiemoo';
+  const THEME_VERSION = '11'; // v11: Maggie Moo Special becomes default once
+  const THEME_CYCLE = ["maggiemoo", "cosmic", "tangerine", "burnt", "amberfade", "miami", "miamisunset", "obsidian", "pink", "rosegold", "crimson", "wine", "violet", "ultraviolet", "lavender", "ocean", "royal", "lagoon", "teal", "emerald", "forest", "mint", "lime", "sunset", "oled", "original", "paper", "cream"];
   const SPECIALIST = ['gold', 'awdible', 'smarty', 'neon'];
   const THEMES = {
+  maggiemoo:{label:"Maggie Moo Special",bg:'#f6e3f4',card:'#fff8fc',ink:'#3d214f',mut:'#6a4a7d',acc:'#a61e7a',line:'#d9a441',gradient:["#e9d5ff", "#fbcfe8", "#fde68a", "#f6e3f4"]},
   cosmic:{label:"Black & Cosmic Orange",bg:'#000000',card:'#161616',ink:'#ffffff',mut:'#b5b5b5',acc:'#ff6b00',line:'#2e2e2e'},
   tangerine:{label:"Black & Tangerine",bg:'#000000',card:'#161310',ink:'#ffffff',mut:'#bdb4aa',acc:'#ff8f00',line:'#33291d'},
   burnt:{label:"Black & Burnt Orange",bg:'#0a0503',card:'#1c100a',ink:'#fff3ec',mut:'#c4a696',acc:'#f4511e',line:'#382016'},
@@ -47,7 +49,7 @@
   const ALL = THEME_CYCLE.concat(SPECIALIST);
   function isTheme(t) { return Object.prototype.hasOwnProperty.call(THEMES, t); }
   function themeLabel(t) { return isTheme(t) ? THEMES[t].label : THEMES[DEFAULT_THEME].label; }
-  // Android FlagshipLogic.nextTheme: unknown/specialist -> default.
+  // Android FlagshipLogic.nextTheme semantics: unknown/specialist -> default (now Maggie Moo).
   function nextTheme(cur) {
     const i = THEME_CYCLE.indexOf(cur);
     return i >= 0 ? THEME_CYCLE[(i + 1) % THEME_CYCLE.length] : DEFAULT_THEME;
@@ -87,7 +89,15 @@
     };
   }
   function current(storage) {
-    try { const t = (storage || localStorage).getItem('theme');
+    try { const st = storage || localStorage;
+      // One-time v11 migration: existing installs (which auto-saved the old
+      // cosmic default) switch to Maggie Moo Special once; after that any
+      // theme Maggie picks is kept.
+      if (st.getItem('theme_v') !== THEME_VERSION) {
+        try { st.setItem('theme_v', THEME_VERSION); } catch (e) {}
+        return DEFAULT_THEME;
+      }
+      const t = st.getItem('theme');
       return isTheme(t) ? t : DEFAULT_THEME; } catch (e) { return DEFAULT_THEME; }
   }
   // Apply in place: CSS variables only, no re-render, scroll/state preserved.
@@ -101,7 +111,7 @@
       const meta = d.querySelector && d.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', THEMES[name].bg);
     }
-    try { (storage || localStorage).setItem('theme', name); } catch (e) {}
+    try { const st = storage || localStorage; st.setItem('theme', name); st.setItem('theme_v', THEME_VERSION); } catch (e) {}
     return name;
   }
   function cycle(doc, storage) {
@@ -111,6 +121,6 @@
   // saved palette is on <html> before first paint.
   if (typeof document !== 'undefined' && typeof localStorage !== 'undefined')
     apply(current());
-  return { DEFAULT_THEME, THEME_CYCLE, SPECIALIST, ALL, THEMES, isTheme,
+  return { DEFAULT_THEME, THEME_VERSION, THEME_CYCLE, SPECIALIST, ALL, THEMES, isTheme,
     themeLabel, nextTheme, varsFor, current, apply, cycle, contrast };
 });

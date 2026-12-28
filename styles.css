@@ -1,4 +1,4 @@
-:root{--bg:#000;--card:#161616;--card2:#1f1f1f;--line:#2c2c2c;--text:#fff;--mut:#b8b8b8;--acc:#ff6b00}
+:root{--bg:#f6e3f4;--card:#fff8fc;--card2:#fbeef7;--line:#d9a441;--text:#3d214f;--mut:#6a4a7d;--acc:#a61e7a}
 *{box-sizing:border-box}body{margin:0;background-color:var(--bg);background-image:var(--bg-grad,none);background-attachment:fixed;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 28px 110px}
 header{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 0 10px;position:sticky;top:0;background:var(--header-bg);backdrop-filter:blur(10px);z-index:5}
 .brand{display:flex;gap:12px;align-items:center}.brand svg{width:40px;height:40px;color:var(--acc)}
@@ -104,8 +104,8 @@ header{min-height:76px}
 
 /* v10: theme cycler + player fits the Chromebook viewport.
    All colours come from themes.js variables (Android palettes). */
-:root{--card2:#1f1f1f;--input-bg:#0d0d0d;--header-bg:rgba(0,0,0,.92);
---acc-soft:rgba(255,107,0,.16);--acc-text:#ffa25e;--on-acc:#000;--bg-grad:none}
+:root{--card2:#fbeef7;--input-bg:#fff3fa;--header-bg:rgba(246,227,244,.92);
+--acc-soft:rgba(166,30,122,.14);--acc-text:#8a1564;--on-acc:#fff;--bg-grad:linear-gradient(180deg,#e9d5ff,#fbcfe8,#fde68a,#f6e3f4)}
 *{transition:background-color .25s ease,border-color .25s ease,color .25s ease}
 .iconchip{width:48px;height:48px;min-height:48px;padding:0;border-radius:50%;
 display:inline-flex;align-items:center;justify-content:center;flex:none}
@@ -160,3 +160,6 @@ font-weight:700;font-variant-numeric:tabular-nums}
 @media(max-width:700px){.player-bar{margin:0 -16px;padding:8px 16px 12px}
 .now{flex-direction:row;gap:16px}.big-cover{width:130px}
 .bar-sub{margin-left:0}.main-controls{flex-wrap:wrap}}
+
+/* v11: Maggie's Library */
+.brand img{object-fit:cover;border:2px solid var(--line)}
