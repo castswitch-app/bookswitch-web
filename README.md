@@ -195,3 +195,15 @@ no ebooks/reader, pairing/sync, e-reader sending, local/Drive
 libraries or Android Auto vs the full app, with a GitHub link.
 Open `index.html?v=16`. Tests: v16-rebrand + all previous suites.
 Republish: all root files (cache v16).
+
+## v17 Trending Kids (29 Dec 2026)
+Discover gains a live **Trending Kids** shelf first: Apple Books GB
+Top Audiobooks, Kids & Young Adults genre 50000044, chart order
+preserved, 5s timeout, fallback to iTunes children search + curated
+seeds deduped, kid-safe + summary-spam filtering, 6h cache (24h for
+other shelves), Refresh/retry never blank. Owned badge, Listen now,
+detail and grown-ups custom links unchanged. Branding, disclaimer,
+Maggie Moo Special and progress keys unchanged.
+Open `index.html?v=17`. Republish changed root files (cache v17):
+index.html, app.js, discover.js, sw.js, manifest.webmanifest,
+README.md, bookswitch-audiobooks.html.

@@ -17,7 +17,7 @@ get firstSeen(){try{return JSON.parse(localStorage.getItem((window.BookSwitchHom
 let books=(window.BookSwitchScan?BookSwitchScan.normalizeLibrary(store.library):store.library),current=null,trackIdx=0,sleepAt=0,demo=false,scanning=false;
 let offlineOnly=false,offlineRecords=[],objectUrl='';const downloading=new Set();
 let view='home',detail=null; // browse: home | library | series | authors | discover
-let discoverCat='top-kids',discoverItems=[],discoverLoading=false,discoverError='',discoverDetail=null;
+let discoverCat='trending-kids',discoverItems=[],discoverLoading=false,discoverError='',discoverDetail=null,discoverGen=0;
 const audio=$('audio'),linkCache=new Map();
 let loadedKey='',loadedTrackId='',loadedSrc='',loadToken=0; // single persistent <audio> (in index.html, outside routing)
 const Themes=window.BookSwitchThemes,Meta=window.BookSwitchMeta,Playback=window.BookSwitchPlayback,Offline=window.BookSwitchOffline,Browse=window.BookSwitchBrowse,Chapters=window.BookSwitchChapters,Discover=window.BookSwitchDiscover,Home=window.BookSwitchHome;
@@ -369,19 +369,20 @@ function chapterHits(grid,list,q){if(!q||q.length<2)return;
 // cached 24h). Beautiful simple shelves; owned books badged and
 // playable; grown-ups' own custom links on the detail page.
 async function loadDiscover(force){
- const cat=Discover.categoryById(discoverCat);
+ const cat=Discover.categoryById(discoverCat),gen=++discoverGen;
  const cache=store.discoverCache,entry=cache[cat.id];
- if(!force&&Discover.cacheFresh(entry)){discoverItems=entry.items;discoverError='';render();return;}
- if(discoverLoading)return;discoverLoading=true;discoverError='';
+ if(!force&&Discover.cacheFresh(entry,Date.now(),cat)){discoverItems=entry.items;discoverError='';discoverLoading=false;render();return;}
+ discoverLoading=true;discoverError='';
  if(entry&&entry.items&&entry.items.length)discoverItems=entry.items;
  render();
  try{const items=await Discover.fetchCategory(cat,fetchJson);
+  if(gen!==discoverGen)return; // tab switched: stale fetch must not overwrite
   if(items.length){discoverItems=items;
    const fresh=store.discoverCache;fresh[cat.id]={at:Date.now(),items};store.discoverCache=fresh;}
-  else if(!discoverItems.length)discoverError='No recommendations found just now — try again in a bit.';
- }catch(e){if(!discoverItems.length)
-  discoverError='Could not load recommendations — check the connection and tap Refresh.';}
- finally{discoverLoading=false;if(view==='discover')render();}}
+  else if(!discoverItems.length)discoverError='Could not load this chart — tap Retry.';
+ }catch(e){if(gen===discoverGen&&!discoverItems.length)
+  discoverError='Could not load this chart — tap Retry.';}
+ finally{if(gen===discoverGen){discoverLoading=false;if(view==='discover')render();}}}
 function discoverCard(it){
  const owned=Discover.matchOwned(it,books);
  const el=document.createElement('button');el.className='card discover-card';
@@ -420,7 +421,9 @@ function renderDiscover(grid,q){
  if(discoverLoading&&!discoverItems.length){
   grid.insertAdjacentHTML('beforeend','<p class="empty">Finding lovely books…</p>');return;}
  if(discoverError&&!discoverItems.length){
-  const p=document.createElement('p');p.className='empty';p.textContent=discoverError;grid.appendChild(p);return;}
+  const p=document.createElement('p');p.className='empty';p.textContent=discoverError;grid.appendChild(p);
+  const retry=document.createElement('button');retry.className='chip';retry.textContent='Retry';
+  retry.onclick=()=>loadDiscover(true);grid.appendChild(retry);return;}
  const items=Discover.filterItems(discoverItems,q);
  if(!items.length){grid.insertAdjacentHTML('beforeend',
   '<p class="empty">'+(q?'No recommendations match that search.':'Nothing here yet — tap Refresh.')+'</p>');return;}
@@ -765,7 +768,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=16').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=17').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 // First-open disclaimer (v16): shown once, dismissed flag is
 // version-independent so updates never re-show it.
 (function initDisclaimer(){const KEY='bookswitch_web_disclaimer_seen_v1';let seen=false;
