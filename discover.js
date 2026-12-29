@@ -2,7 +2,7 @@
 // Data: Apple iTunes Search API (media=audiobook, GB) + Apple top
 // audiobooks chart attempt for Top Kids. No download/purchase links are
 // ever surfaced; detail pages only describe the book (and link back to
-// the owned copy in Maggie's library when she already has it).
+// the owned copy in the library when already present).
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.BookSwitchDiscover = factory();
@@ -165,7 +165,7 @@
     return !!(entry && entry.items && entry.items.length &&
       (now || Date.now()) - (entry.at || 0) < CACHE_TTL);
   }
-  // Owned matching against Maggie's library.
+  // Owned matching against the user's library.
   const CORE_STOP = new Set('the a an and of unabridged abridged audiobook edition complete full cast'.split(' '));
   function titleCore(v) {
     let t = clean(v).replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ');

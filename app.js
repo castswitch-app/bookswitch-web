@@ -760,12 +760,19 @@ $('mini').onclick=e=>{if(e.target.id!=='miniPlay'&&current)openBook(current);};
 $('demoBtn').onclick=()=>{demo=true;
  const F=(name,children)=>({name,type:'folder',id:'demo-'+name,children});
  const f=name=>({name,type:'file',id:'demo-'+name});
- books=BookSwitchScanner.scanTree(F("Maggie's audiobooks",[
+ books=BookSwitchScanner.scanTree(F("Audiobooks",[
   F('J K Rowling - Harry Potter',[F("Book 01 - Philosopher's Stone",[f('01 - Chapter 1.mp3'),f('02 - Chapter 2.mp3')]),
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=15').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=16').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+// First-open disclaimer (v16): shown once, dismissed flag is
+// version-independent so updates never re-show it.
+(function initDisclaimer(){const KEY='bookswitch_web_disclaimer_seen_v1';let seen=false;
+ try{seen=localStorage.getItem(KEY)==='1';}catch(e){}
+ if(!seen)$('disclaimerModal').hidden=false;
+ $('disclaimerBtn').onclick=()=>{try{localStorage.setItem(KEY,'1');}catch(e){}
+  $('disclaimerModal').hidden=true;};})();
 render();loadOfflineIndex();
 (function restoreLast(){const cont=Playback.continueList(books,store.listeningProgress,1);
  if(cont.length){current=cont[0];

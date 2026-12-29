@@ -8,9 +8,9 @@
   else root.BookSwitchThemes = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-  const DEFAULT_THEME = 'maggiemoo';
-  const THEME_VERSION = '11'; // v11: Maggie Moo Special becomes default once
-  const THEME_CYCLE = ["maggiemoo", "cosmic", "tangerine", "burnt", "amberfade", "miami", "miamisunset", "obsidian", "pink", "rosegold", "crimson", "wine", "violet", "ultraviolet", "lavender", "ocean", "royal", "lagoon", "teal", "emerald", "forest", "mint", "lime", "sunset", "oled", "original", "paper", "cream"];
+  const DEFAULT_THEME = 'cosmic';
+  const THEME_VERSION = '16'; // v16: fresh installs default to Black & Cosmic Orange; stored choices kept
+  const THEME_CYCLE = ["cosmic", "tangerine", "burnt", "amberfade", "miami", "miamisunset", "obsidian", "pink", "rosegold", "crimson", "wine", "violet", "ultraviolet", "lavender", "ocean", "royal", "lagoon", "teal", "emerald", "forest", "mint", "lime", "sunset", "oled", "original", "paper", "cream", "maggiemoo"];
   const SPECIALIST = ['gold', 'awdible', 'smarty', 'neon'];
   const THEMES = {
   maggiemoo:{label:"Maggie Moo Special",bg:'#f6e3f4',card:'#fff8fc',ink:'#3d214f',mut:'#6a4a7d',acc:'#a61e7a',line:'#d9a441',gradient:["#e9d5ff", "#fbcfe8", "#fde68a", "#f6e3f4"]},
@@ -49,7 +49,8 @@
   const ALL = THEME_CYCLE.concat(SPECIALIST);
   function isTheme(t) { return Object.prototype.hasOwnProperty.call(THEMES, t); }
   function themeLabel(t) { return isTheme(t) ? THEMES[t].label : THEMES[DEFAULT_THEME].label; }
-  // Android FlagshipLogic.nextTheme semantics: unknown/specialist -> default (now Maggie Moo).
+  // Android FlagshipLogic.nextTheme semantics: unknown/specialist -> default.
+  // Maggie Moo Special stays in the cycle/picker as a dedicated theme.
   function nextTheme(cur) {
     const i = THEME_CYCLE.indexOf(cur);
     return i >= 0 ? THEME_CYCLE[(i + 1) % THEME_CYCLE.length] : DEFAULT_THEME;
@@ -90,13 +91,9 @@
   }
   function current(storage) {
     try { const st = storage || localStorage;
-      // One-time v11 migration: existing installs (which auto-saved the old
-      // cosmic default) switch to Maggie Moo Special once; after that any
-      // theme Maggie picks is kept.
-      if (st.getItem('theme_v') !== THEME_VERSION) {
-        try { st.setItem('theme_v', THEME_VERSION); } catch (e) {}
-        return DEFAULT_THEME;
-      }
+      // v16: fresh installs default to Black & Cosmic Orange. Any theme
+      // already stored (including Maggie Moo Special) is the user's
+      // choice and is kept — no forced migration, no data wipe.
       const t = st.getItem('theme');
       return isTheme(t) ? t : DEFAULT_THEME; } catch (e) { return DEFAULT_THEME; }
   }

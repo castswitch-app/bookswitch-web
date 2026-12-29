@@ -37,8 +37,8 @@ h1{margin:0;font-size:26px;letter-spacing:-.02em}.brand p{margin:0;color:var(--a
 
 #fixBtn{background:var(--acc);color:var(--on-acc);border:0;font-weight:800}
 #nowDesc{max-width:720px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
-#fixModal{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
-#fixModal[hidden]{display:none}.fixbox{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:22px;width:min(860px,100%)}
+#fixModal,#disclaimerModal{position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:28px 16px;overflow:auto}
+#fixModal[hidden],#disclaimerModal[hidden]{display:none}.fixbox{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:22px;width:min(860px,100%)}
 .fixhead{display:flex;justify-content:space-between;align-items:center}.fixhead h2{margin:0}
 #fixSub{color:var(--mut)}.fixsearch{display:flex;gap:10px}.fixsearch input{flex:1;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--input-bg);color:var(--text);font-size:16px}
 #fixResults{display:grid;gap:10px;margin:14px 0}.cand{display:flex;gap:14px;align-items:center;text-align:left;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:10px;cursor:pointer;width:100%}
@@ -161,7 +161,7 @@ font-weight:700;font-variant-numeric:tabular-nums}
 .now{flex-direction:row;gap:16px}.big-cover{width:130px}
 .bar-sub{margin-left:0}.main-controls{flex-wrap:wrap}}
 
-/* v11: Maggie's Library */
+/* v11: personal branding (reverted v16) */
 .brand img{object-fit:cover;border:2px solid var(--line)}
 
 /* v12: tall chapter list, live header, no horizontal overflow */
@@ -295,7 +295,7 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #mini{left:8px;right:8px;bottom:8px;padding:8px 10px;gap:10px}
 .mini-cover{width:42px}.ctl.play.small{width:48px;height:48px}
 .panel{padding:16px;border-radius:16px}
-#fixModal{padding:12px 8px}.fixbox{padding:16px}
+#fixModal,#disclaimerModal{padding:12px 8px}.fixbox{padding:16px}
 .cand{gap:10px}.fixsearch{flex-wrap:wrap}
 .chapter-hit{padding:12px 14px;font-size:15px;min-height:52px}
 }
@@ -311,3 +311,6 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .badge.home-tag{background:var(--acc);color:var(--on-acc)}
 @media(max-width:700px){.home-shelf-head .shelf{margin:16px 0 8px;font-size:19px}
 .home-sub{font-size:12.5px}.home-row{grid-auto-columns:138px}}
+
+/* v16: first-open disclaimer */
+.disclaimerbox{max-width:560px}.disclaimerbox p{line-height:1.55}.disclaimerbox a{color:var(--acc-text,var(--acc))}
