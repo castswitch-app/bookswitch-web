@@ -131,6 +131,14 @@
       if (QUANTITY.has(rest.split(/\s+/)[0].toLowerCase())) return 0;
       if (rest.length >= 2) return parseFloat(m[1]);
     }
+    // "The Boxcar Children 02 - Surprise Island" / "Series #2 - Title"
+    m = x.match(/^(.+?)\s+(?:book\s*)?#?\s*(0\d|\d{1,2}(?:\.\d+)?)\s*[-–—:]\s*(.+)$/i);
+    if (m && parseFloat(m[2]) <= 99 && m[3].trim().length >= 2 &&
+        !/^\d+(?:\.\d+)?\)?$/.test(m[3].trim()) &&
+        !/\b(books|series)\s*\(?$/i.test(m[1].trim()) &&
+        (m[1].trim().split(/\s+/).length >= 2 || /^0\d$/.test(m[2]) || /#|book/i.test(x.slice(m[1].length, m[1].length + 8))) &&
+        !/^(chapter|part|disc|cd|track)\b/i.test(m[3].trim()))
+      return parseFloat(m[2]);
     return 0;
   }
   function stripLeadingOrder(name) {
@@ -182,6 +190,28 @@
     if (seg.length >= 2 && isBroadcasterName(seg[seg.length - 1])) return seg.slice(0, -1).join(' - ').trim();
     return x;
   }
+
+  // Parent folder as series hint (mirrors meta.js cleanSeriesHint):
+  // "The Boxcar Children Mysteries Books 0.5-25", "The Find-Outers
+  // Series (Books 1-15) by Enid Blyton", "SPY SCHOOL SERIES".
+  function cleanSeriesHint(raw) {
+    if (!raw) return { series: '', author: '' };
+    let x = cleanFolderName(raw);
+    let author = '';
+    const by = x.match(/\s+by\s+((?:\p{Lu}\.?\s*){0,3}\p{Lu}[\p{L}'’.-]+(?:\s+\p{Lu}[\p{L}'’.-]+){0,2})\s*$/u);
+    if (by) { author = by[1].trim(); x = x.slice(0, by.index).trim(); }
+    x = x.replace(/\s*[\[(][^\])]*\bbooks?\s*\d+(?:\.\d+)?\s*(?:-|–|—|to)\s*\d+(?:\.\d+)?[^\])]*[\])]\s*/gi, ' ')
+      .replace(/\s*[\[(]\s*$/, '')
+      .replace(/\s*[-–—:]?\s*\bbooks?\s*\d+(?:\.\d+)?\s*(?:-|–|—|to)\s*\d+(?:\.\d+)?\s*$/i, '')
+      .replace(/\s*[-–—:]?\s*(complete|full|entire)?\s*(series|collection|box set|saga|trilogy|quartet)\s*$/i, '')
+      .replace(/\s+/g, ' ').replace(/\s*[-–—:,]+$/, '').trim();
+    if (x && x === x.toUpperCase() && /[A-Z]/.test(x))
+      x = x.toLowerCase().replace(/\b\w/g, c => c.toUpperCase())
+        .replace(/\bAnd\b/g, 'and').replace(/\bOf\b/g, 'of');
+    if (/^(kids|my|maggie|audiobooks?|books|library|downloads?)\b/i.test(x)) x = '';
+    return { series: x, author };
+  }
+
   function seriesEvidence(seriesName, siblings) {
     if (!siblings) return true;
     let total = 0, numbered = 0, named = 0; const nums = new Set();
@@ -192,7 +222,7 @@
       if (isNumberedBookFolder(f)) { numbered++; nums.add(leadingOrderNumber(f)); }
       if (sn && norm(stripLeadingOrder(f)).includes(sn)) named++;
     }
-    if (total < 2 || total > 25) return false;
+    if (total < 2 || total > 200) return false;
     if (named >= 2 && numbered >= 1) return true;
     return numbered >= 2 && nums.size >= 2 && numbered >= Math.ceil(total * 0.6);
   }
@@ -227,7 +257,7 @@
     let total = 0;
     if (siblings) for (const s of siblings) if (s && !isGenericFolder(s)) total++;
     if (seriesEvidence(stripEditionTags(p), siblings)) return [stripEditionTags(p), ''];
-    if (personLike(p) && total <= 25) return ['', p];
+    if (personLike(p) && total <= 200) return ['', p];
     return ['', ''];
   }
   function seriesCodeTitle(name) {
@@ -295,7 +325,12 @@
     const nums = new Set();
     for (const f of files || []) {
       const m = base(f).match(/\bbook\s*0*(\d+(?:\.\d+)?)\b/i);
-      if (m) nums.add(parseFloat(m[1]));
+      if (m) { nums.add(parseFloat(m[1])); continue; }
+      // "Series 02 - Volume" / "Volume (Series, Book 2)" / "Series #2 - Volume"
+      const n = leadingOrderNumber(f);
+      if (n > 0 && /\s[-–—:]\s/.test(base(f)) && !/^\d/.test(base(f))) nums.add(n);
+      const paren = base(f).match(/\([^()]+(?:,|\s)(?:book|#)\s*(\d+)\)\s*$/i);
+      if (paren) nums.add(parseFloat(paren[1]));
     }
     return nums.size;
   }
@@ -314,6 +349,18 @@
   }
   function isLooseCollectionFiles(groupName, files) {
     if (!groupName || isNumberedBookFolder(groupName) || !files) return false;
+    // "01 - Series Name / 02 - Volume Title" in the series folder:
+    // Book 1 carries the series name, so these are books, not chapters.
+    {
+      const g = norm(stripEditionTags(cleanFolderName(groupName)));
+      const titles = new Set((files || []).filter(Boolean)
+        .map(f => norm(stripLeadingOrder(cleanTitleNoise(f)))));
+      const numbered = (files || []).filter(f => f && leadingOrderNumber(f) > 0).length;
+      const multi = [...titles].filter(t => t.split(' ').length >= 2).length;
+      if (g && titles.size >= 3 && titles.has(g) &&
+          numbered >= Math.ceil(titles.size * 0.6) &&
+          multi >= Math.ceil(titles.size * 0.6)) return true;
+    }
     if (chapterDominated(files)) return false;
     const bases = new Map(); let chap = 0, total = 0;
     for (const f of files) {
@@ -329,7 +376,21 @@
       real++; if (isTrackFileName(f)) tracks++;
       titles.add(norm(stripLeadingOrder(cleanTitleNoise(f))));
     }
-    return real >= 2 && titles.size >= 2 && tracks < real * 0.5;
+    if (real >= 2 && titles.size >= 2 && tracks < real * 0.5) return true;
+    // Distinct numbered books ("Book 2 - Title", "Series 02 - Title",
+    // "Title (Series, Book 2)") are a collection, not chapters.
+    if (real >= 2 && distinctBookMarkers(files) >= 2) return true;
+    // "01 - Title" files where one title is the folder name itself
+    // (Book 1 named after the series) and the rest are distinct
+    // multi-word titles: a series folder, not chapter files.
+    if (real >= 3 && groupName) {
+      const g = norm(stripEditionTags(cleanFolderName(groupName)));
+      const numbered = (files || []).filter(f => f && leadingOrderNumber(f) > 0);
+      const multi = [...titles].filter(t => t.split(' ').length >= 2);
+      if (g && titles.has(g) && numbered.length >= Math.ceil(real * 0.6) &&
+          multi.length >= Math.ceil(real * 0.6)) return true;
+    }
+    return false;
   }
   function isLooseSeriesFile(groupName, seriesName, file) {
     if (!groupName || !seriesName || !seriesName.trim()) return false;
@@ -399,12 +460,14 @@
     let series = x.slice(0, m.index)
       .replace(/\s*[-–—:]?\s*(collection|omnibus|box set|complete|full)?\s*$/i, '')
       .replace(/\s*[-–—:]\s*$/, '').trim();
-    series = parseAuthorTitle(series)[0] || series;
+    series = cleanSeriesHint(parseAuthorTitle(series)[0] || series).series;
     if (!series || isGenericRoot(series)) return null;
     return { from, to, count: to - from + 1, series };
   }
   function expandCollectionBook(b) {
-    const range = collectionRange(b.title) || collectionRange(b.groupName) ||
+    // A range in the parent folder alone ("(Books 1-15)") describes
+    // the folder; it must not split every loose book inside it.
+    const range = collectionRange(b.title) ||
       (b.tracks.length === 1 ? collectionRange(b.tracks[0].name) : null);
     if (!range) return [b];
     const known = KNOWN_COLLECTION_TITLES[norm(range.series)] || [];
@@ -494,7 +557,10 @@
       if (b.groupName && !single) {
         const at = parseAuthorTitle(b.groupName);
         title = at[0]; if (!author) author = at[1];
-      } else if (b.groupName && single && isTrackFileName(first.name)) {
+      } else if (b.groupName && single && isTrackFileName(first.name) &&
+                 !b.key.startsWith('file|')) {
+        // One track file inside its own book folder: folder is the title.
+        // (Loose collection files keep their own file title instead.)
         const at = parseAuthorTitle(b.groupName);
         title = at[0]; if (!author) author = at[1];
       } else {
@@ -521,6 +587,39 @@
             : cleanChapterLabel(t.name) }))
       });
     }
+    // Loose books sharing one folder: if the folder is a series
+    // (numbered/series-pattern books, a series/collection name, one
+    // title matching the folder, or a non-person folder of 3+ books)
+    // every book inherits it, with numbers from their names. An
+    // author folder of standalones (person-like, unnumbered) does not.
+    const byGroup = new Map();
+    for (const b of out) {
+      if (!b.groupName) continue;
+      if (!byGroup.has(b.groupName)) byGroup.set(b.groupName, []);
+      byGroup.get(b.groupName).push(b);
+    }
+    for (const [groupName, group] of byGroup) {
+      if (group.length < 2 || isGenericFolder(groupName)) continue;
+      const hint = cleanSeriesHint(groupName);
+      const series = hint.series;
+      if (!series || isGenericRoot(series)) continue;
+      const numbered = group.filter(b => (b.seriesNo || 0) > 0 ||
+        leadingOrderNumber(b.title) > 0 ||
+        (b.tracks[0] && distinctBookMarkers([b.tracks[0].name]) > 0)).length;
+      const titleIsGroup = group.some(b => norm(b.title) === norm(series));
+      const authorIsGroup = group.some(b => b.author && norm(b.author) === norm(series));
+      const namedSeries = (/\b(series|collection|box set|saga)\b/i.test(groupName) ||
+        /\bbooks?\s*\d+(?:\.\d+)?\s*(?:-|–|—|to)\s*\d+/i.test(groupName)) && !personLike(series);
+      if (authorIsGroup && !numbered) continue;
+      if (!(numbered >= 2 || titleIsGroup || namedSeries ||
+            (!personLike(series) && group.length >= 3))) continue;
+      for (const b of group) {
+        if (hint.author && !b.author) b.author = hint.author;
+        if (!b.series) b.series = series;
+        if (!b.seriesNo) b.seriesNo = leadingOrderNumber(b.title) ||
+          (b.tracks[0] ? seriesIndexFromName(b.tracks[0].name) : 0) || 0;
+      }
+    }
     const expanded = out.flatMap(expandCollectionBook);
     expanded.sort((a, b) =>
       (a.series || '').localeCompare(b.series || '') ||
@@ -532,6 +631,6 @@
     isNumberedBookFolder, personLike, stripEditionTags, parentSeriesAuthor,
     parseAuthorTitle, isTrackFileName, isNonBookTrackName, chapterDominated,
     isLooseCollectionFiles, isLooseSeriesFile, seriesCodeTitle, seriesIndexFromName,
-    childContext, scanTree, kindFromName, isImage, collectionRange, expandCollectionBook,
+    childContext, scanTree, cleanSeriesHint, kindFromName, isImage, collectionRange, expandCollectionBook,
     isTimestampFolder, cleanChapterLabel, hasAudioDescendant, pruneTree };
 });

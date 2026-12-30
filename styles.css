@@ -314,3 +314,26 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 
 /* v16: first-open disclaimer */
 .disclaimerbox{max-width:560px}.disclaimerbox p{line-height:1.55}.disclaimerbox a{color:var(--acc-text,var(--acc))}
+
+/* v18: multi-select + add to series */
+#seriesModal{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:30;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:22px 14px}
+#seriesModal[hidden]{display:none!important}
+#seriesModal label{display:grid;gap:6px;margin:12px 0;font-weight:700}
+#seriesModal input,#seriesModal select{padding:13px 15px;border-radius:12px;border:1px solid var(--line);background:var(--input-bg,var(--card2));color:var(--text);font-size:16px;width:100%}
+#seriesRows{display:grid;gap:8px;margin:14px 0;max-height:46vh;overflow:auto}
+.series-row{display:grid;grid-template-columns:1fr 92px;gap:12px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.series-row strong{display:block;font-size:15px}
+.series-row small{color:var(--mut)}
+.series-row input{padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--input-bg,var(--card));color:var(--text);font-size:16px;width:100%}
+#selectBar{position:fixed;left:18px;right:18px;bottom:16px;z-index:20;background:var(--card);border:2px solid var(--acc);border-radius:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;box-shadow:0 16px 40px rgba(0,0,0,.6)}
+#selectBar[hidden]{display:none!important}
+#selectCount{margin-right:auto;font-size:16px}
+body.selecting{padding-bottom:150px}
+body.selecting #mini{display:none!important}
+.card .pick{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;border:3px solid var(--line);background:var(--card);display:none;align-items:center;justify-content:center;z-index:2}
+.card .pick svg{width:20px;height:20px;color:var(--on-acc);opacity:0}
+body.selecting .card .pick{display:flex}
+.card.selected{outline:3px solid var(--acc);outline-offset:2px}
+.card.selected .pick{background:var(--acc);border-color:var(--acc)}
+.card.selected .pick svg{opacity:1}
+@media(max-width:700px){#selectBar{left:8px;right:8px;bottom:8px}#selectCount{width:100%}.series-row{grid-template-columns:1fr 76px}}

@@ -16,7 +16,8 @@ get customLinks(){try{return JSON.parse(localStorage.getItem('discover_custom_li
 get firstSeen(){try{return JSON.parse(localStorage.getItem((window.BookSwitchHome&&BookSwitchHome.SEEN_KEY)||'maggies_library_first_seen_v1')||'null')}catch{return null}},set firstSeen(v){localStorage.setItem((window.BookSwitchHome&&BookSwitchHome.SEEN_KEY)||'maggies_library_first_seen_v1',JSON.stringify(v))}};
 let books=(window.BookSwitchScan?BookSwitchScan.normalizeLibrary(store.library):store.library),current=null,trackIdx=0,sleepAt=0,demo=false,scanning=false;
 let offlineOnly=false,offlineRecords=[],objectUrl='';const downloading=new Set();
-let view='home',detail=null; // browse: home | library | series | authors | discover
+let view='home',detail=null;
+let selecting=false;const selectedIds=new Set();let visibleBooks=[]; // browse: home | library | series | authors | discover
 let discoverCat='trending-kids',discoverItems=[],discoverLoading=false,discoverError='',discoverDetail=null,discoverGen=0;
 const audio=$('audio'),linkCache=new Map();
 let loadedKey='',loadedTrackId='',loadedSrc='',loadToken=0; // single persistent <audio> (in index.html, outside routing)
@@ -148,6 +149,7 @@ $('refreshMetaBtn').onclick=()=>{localStorage.removeItem('meta_cache');enrichMet
 let fixQueue=[],fixIdx=0,fixBook=null,fixCand=[];
 function updateFixBtn(){const need=books.filter(b=>Meta.needsBetterMatch(b)).length;
  $('fixBtn').hidden=!books.length;$('refreshMetaBtn').hidden=!books.length;
+ $('selectBtn').hidden=!books.length;
  $('fixBtn').textContent=need?'Fix matches ('+need+')':'Fix matches';}
 function openFix(queue){fixQueue=queue;fixIdx=0;$('fixModal').hidden=false;fixStep();}
 function fixStep(){while(fixIdx<fixQueue.length&&!Meta.needsBetterMatch(fixQueue[fixIdx])
@@ -168,7 +170,12 @@ async function fixSearch(){const q=$('fixQuery').value.trim();
  const isDefault=q===Meta.defaultQuery(fixBook.title,
   Meta.stripQueryNoise(fixBook.title,fixBook.author),
   Meta.isBadAuthor(fixBook.author)?'':fixBook.author,false,fixBook.series);
- try{fixCand=await Meta.fetchCandidates(fixBook,isDefault?null:q,fetchJson);}
+ try{fixCand=await Meta.fetchCandidates(fixBook,isDefault?null:q,fetchJson);
+  if(!fixCand.length){
+   const broad=Meta.normalizeQuery(Meta.stripQueryNoise(fixBook.title,'')
+    .replace(/\b(book|volume|vol|part)\s*\d+\b/gi,' ').replace(/\b\d{1,2}\b/g,' ')
+    +' '+(fixBook.series||''));
+   if(broad&&broad!==q)fixCand=await Meta.fetchCandidates(fixBook,broad,fetchJson);}}
  catch(e){fixCand=[];$('fixStatus').textContent='Search failed — check connection and retry.';return;}
  $('fixStatus').textContent=fixCand.length?fixCand.length+' matches — tap the right one'
   :'No matches found — edit keywords and search again.';
@@ -223,6 +230,100 @@ $('editSave').onclick=()=>{const b=fixBook;if(!b)return;
  saveOverride(b);books=tidy(books);store.library=books;render();updateFixBtn();
  $('editBox').hidden=true;$('fixStatus').textContent='Saved.';
  if(current===b)openBook(b);};
+
+
+// Multi-select: tick many books, add them to a new/existing series
+// (numbers detected from names, editable), or remove from a series.
+// Saved in meta_overrides + library, so it survives reload/rescan
+// and works offline. seriesManual stops auto-detection undoing it.
+function selectedBooks(){
+ const ordered=[...visibleBooks,...books];
+ const seen=new Set(),out=[];
+ for(const b of ordered)if(selectedIds.has(b.id)&&!seen.has(b.id)){seen.add(b.id);out.push(b);}
+ return out;}
+function updateSelectUi(){
+ document.body.classList.toggle('selecting',selecting);
+ $('selectBar').hidden=!selecting;
+ $('selectBtn').textContent=selecting?'Done selecting':'Select books';
+ $('selectBtn').setAttribute('aria-pressed',String(selecting));
+ $('selectCount').textContent=selectedIds.size+' selected';
+ $('addSeriesBtn').disabled=!selectedIds.size;
+ $('removeSeriesBtn').disabled=!selectedIds.size;}
+function setSelecting(on){selecting=on;if(!on)selectedIds.clear();updateSelectUi();render();}
+function toggleSelected(b){
+ if(selectedIds.has(b.id))selectedIds.delete(b.id);else selectedIds.add(b.id);
+ updateSelectUi();render();}
+$('selectBtn').onclick=()=>setSelecting(!selecting);
+$('selectDoneBtn').onclick=()=>setSelecting(false);
+$('selectClearBtn').onclick=()=>{selectedIds.clear();updateSelectUi();render();};
+$('selectAllBtn').onclick=()=>{for(const b of visibleBooks)selectedIds.add(b.id);
+ updateSelectUi();render();};
+function guessSeriesName(list){
+ const counts=new Map();
+ for(const b of list){for(const v of [b.series,b.groupName]){
+  const name=(v||'').replace(/\s*[-–—:]?\s*(collection|series|box set)\s*$/i,'').trim();
+  if(name&&!/^(kids|my|maggie)/i.test(name))counts.set(name,(counts.get(name)||0)+1);}}
+ let best='',bestN=1;
+ for(const [name,n] of counts)if(n>bestN){best=name;bestN=n;}
+ return best;}
+let seriesRows=[];
+function renderSeriesRows(){
+ const name=$('seriesName').value.trim();
+ seriesRows=Browse.planSeriesAssignment(books,selectedBooks(),name);
+ const el=$('seriesRows');el.innerHTML='';
+ for(const row of seriesRows){
+  const div=document.createElement('div');div.className='series-row';
+  const info=document.createElement('div');
+  const strong=document.createElement('strong');strong.textContent=row.book.title;info.appendChild(strong);
+  const small=document.createElement('small');
+  small.textContent=[row.book.author||'Unknown author',
+   row.book.series?'now: '+row.book.series+(row.book.seriesNo?' Book '+row.book.seriesNo:''):'',
+   row.detected?'number spotted from its name':''].filter(Boolean).join(' · ');
+  info.appendChild(small);div.appendChild(info);
+  const input=document.createElement('input');
+  input.type='number';input.min='0';input.step='0.5';input.value=row.seriesNo;
+  input.dataset.bookId=row.book.id;
+  input.setAttribute('aria-label','Book number for '+row.book.title);
+  div.appendChild(input);el.appendChild(div);}}
+function openSeriesModal(){
+ const list=selectedBooks();if(!list.length)return;
+ $('seriesSub').textContent=list.length+' book'+(list.length===1?'':'s')+' selected';
+ const pick=$('seriesPick');pick.innerHTML='<option value="">New series…</option>';
+ for(const name of Browse.existingSeriesNames(books)){
+  const o=document.createElement('option');o.value=name;o.textContent=name;pick.appendChild(o);}
+ const guess=guessSeriesName(list);
+ $('seriesName').value=guess;
+ pick.value=Browse.existingSeriesNames(books).includes(guess)?guess:'';
+ $('seriesStatus').textContent='';
+ $('seriesModal').hidden=false;renderSeriesRows();
+ $('seriesName').focus();}
+$('addSeriesBtn').onclick=openSeriesModal;
+$('seriesPick').onchange=()=>{if($('seriesPick').value)$('seriesName').value=$('seriesPick').value;
+ renderSeriesRows();};
+$('seriesName').addEventListener('input',()=>{
+ const names=Browse.existingSeriesNames(books);
+ $('seriesPick').value=names.includes($('seriesName').value.trim())?$('seriesName').value.trim():'';});
+function closeSeriesModal(){$('seriesModal').hidden=true;}
+$('seriesClose').onclick=closeSeriesModal;
+$('seriesCancel').onclick=closeSeriesModal;
+$('seriesSave').onclick=()=>{
+ const name=$('seriesName').value.trim();
+ if(!name){$('seriesStatus').textContent='Give the series a name first.';$('seriesName').focus();return;}
+ const inputs=[...document.querySelectorAll('#seriesRows input')];
+ let saved=0;
+ for(const input of inputs){
+  const b=books.find(x=>x.id===input.dataset.bookId);if(!b)continue;
+  b.series=name;b.seriesNo=parseFloat(input.value)||0;b.seriesManual=true;
+  saveOverride(b);saved++;}
+ books=tidy(books);store.library=books;
+ closeSeriesModal();selectedIds.clear();selecting=false;updateSelectUi();render();updateFixBtn();
+ $('status').textContent=saved+' book'+(saved===1?'':'s')+' added to '+name;};
+$('removeSeriesBtn').onclick=()=>{
+ const list=selectedBooks();if(!list.length)return;
+ for(const b of list){b.series='';b.seriesNo=0;b.seriesManual=true;saveOverride(b);}
+ books=tidy(books);store.library=books;
+ selectedIds.clear();selecting=false;updateSelectUi();render();updateFixBtn();
+ $('status').textContent=list.length+' book'+(list.length===1?'':'s')+' removed from their series';};
 
 // Offline downloads (IndexedDB): download, remove, badges, filter.
 function offlineState(b){return Offline.stateFor(b,offlineRecords);}
@@ -307,7 +408,7 @@ function card(b,cont,tag){const raw=progressForBook(b);
  const p=Playback.normalizeProgress(raw);const el=document.createElement('button');el.className='card';
  const frac=Playback.progressFrac(raw,(b.tracks||[]).length);
  const st=offlineState(b);
- el.innerHTML='<div class="cover"></div><h3></h3><p class="au"></p><span class="badge"></span>'+
+ el.innerHTML='<span class="pick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div class="cover"></div><h3></h3><p class="au"></p><span class="badge"></span>'+
   (st.complete?' <span class="badge offline">Downloaded \u2022 Offline ready</span>'
    :st.partial?' <span class="badge offline-partial">Downloaded '+st.downloaded+'/'+st.total+'</span>':'')+
   (cont?'<span class="continue-meta"></span>':'')+(tag?' <span class="badge home-tag"></span>':'')+
@@ -323,7 +424,10 @@ function card(b,cont,tag){const raw=progressForBook(b);
  if(cont){const left=Playback.timeLeftLabel(b,raw);
   el.querySelector('.continue-meta').textContent=
    Playback.chapterLabel(b,raw)+(left?' \u00b7 '+left:'');}
- el.onclick=()=>openBook(b,!!cont);return el;}
+ if(!visibleBooks.some(x=>x.id===b.id))visibleBooks.push(b);
+ el.classList.toggle('selected',selectedIds.has(b.id));
+ el.setAttribute('aria-pressed',String(selectedIds.has(b.id)));
+ el.onclick=()=>{if(selecting){toggleSelected(b);return;}openBook(b,!!cont);};return el;}
 function shelfInto(grid,name,items){const h=document.createElement('h2');h.className='shelf';
  h.textContent=name;grid.appendChild(h);
  const g=document.createElement('div');g.className='grid';
@@ -386,7 +490,7 @@ async function loadDiscover(force){
 function discoverCard(it){
  const owned=Discover.matchOwned(it,books);
  const el=document.createElement('button');el.className='card discover-card';
- el.innerHTML='<div class="cover"></div><h3></h3><p class="au"></p><span class="badge"></span>'+
+ el.innerHTML='<span class="pick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div class="cover"></div><h3></h3><p class="au"></p><span class="badge"></span>'+
   (owned?' <span class="badge owned">In your library</span>':'');
  const cov=el.querySelector('.cover');
  if(it.cover)cov.style.backgroundImage="url('"+it.cover.replace(/'/g,'')+"')";
@@ -517,7 +621,7 @@ function renderHome(grid,base,q){
  if(!cont.length&&!recent.length&&!fresh.length)
   grid.innerHTML='<p class="empty">Everything here has been listened to — browse the Library or Discover for more.</p>';}
 
-function render(){const q=$('search').value.trim();
+function render(){visibleBooks=[];const q=$('search').value.trim();
  document.querySelectorAll('#browseTabs .btab').forEach(t=>
   t.setAttribute('aria-pressed',String(t.dataset.view===view)));
  $('search').placeholder=detail?'Search these books'
@@ -768,7 +872,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=17').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=18').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 // First-open disclaimer (v16): shown once, dismissed flag is
 // version-independent so updates never re-show it.
 (function initDisclaimer(){const KEY='bookswitch_web_disclaimer_seen_v1';let seen=false;

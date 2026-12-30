@@ -1,7 +1,7 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>BookSwitch Web</title>
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="googlebot" content="noindex,nofollow">
-<link rel="manifest" href="manifest.webmanifest?v=17"><link rel="icon" href="favicon.ico?v=17" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=17"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png?v=17"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=17"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-title" content="BookSwitch Web">
+<link rel="manifest" href="manifest.webmanifest?v=18"><link rel="icon" href="favicon.ico?v=18" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=18"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png?v=18"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=18"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-title" content="BookSwitch Web">
 <script>
 // Theme palettes ported exactly from Android BookSwitch:
 // FlagshipLogic.THEME_CYCLE / themeLabel / MIAMI_SUNSET + MainActivity.theme().
@@ -445,9 +445,32 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 /* v16: first-open disclaimer */
 .disclaimerbox{max-width:560px}.disclaimerbox p{line-height:1.55}.disclaimerbox a{color:var(--acc-text,var(--acc))}
 
+/* v18: multi-select + add to series */
+#seriesModal{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:30;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:22px 14px}
+#seriesModal[hidden]{display:none!important}
+#seriesModal label{display:grid;gap:6px;margin:12px 0;font-weight:700}
+#seriesModal input,#seriesModal select{padding:13px 15px;border-radius:12px;border:1px solid var(--line);background:var(--input-bg,var(--card2));color:var(--text);font-size:16px;width:100%}
+#seriesRows{display:grid;gap:8px;margin:14px 0;max-height:46vh;overflow:auto}
+.series-row{display:grid;grid-template-columns:1fr 92px;gap:12px;align-items:center;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.series-row strong{display:block;font-size:15px}
+.series-row small{color:var(--mut)}
+.series-row input{padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--input-bg,var(--card));color:var(--text);font-size:16px;width:100%}
+#selectBar{position:fixed;left:18px;right:18px;bottom:16px;z-index:20;background:var(--card);border:2px solid var(--acc);border-radius:18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;box-shadow:0 16px 40px rgba(0,0,0,.6)}
+#selectBar[hidden]{display:none!important}
+#selectCount{margin-right:auto;font-size:16px}
+body.selecting{padding-bottom:150px}
+body.selecting #mini{display:none!important}
+.card .pick{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;border:3px solid var(--line);background:var(--card);display:none;align-items:center;justify-content:center;z-index:2}
+.card .pick svg{width:20px;height:20px;color:var(--on-acc);opacity:0}
+body.selecting .card .pick{display:flex}
+.card.selected{outline:3px solid var(--acc);outline-offset:2px}
+.card.selected .pick{background:var(--acc);border-color:var(--acc)}
+.card.selected .pick svg{opacity:1}
+@media(max-width:700px){#selectBar{left:8px;right:8px;bottom:8px}#selectCount{width:100%}.series-row{grid-template-columns:1fr 76px}}
+
 </style><style>[hidden]{display:none!important}.brand{display:flex;gap:12px;align-items:center}.brand svg,.brand img{width:44px;height:44px;flex:none;border-radius:10px}</style></head><body>
-<header><div class="brand"><img src="icon-192.png?v=17" onerror="this.onerror=null;this.src='logo.svg?v=17'" alt="BookSwitch logo" width="44" height="44"><div><h1>BookSwitch Web</h1><p>Audiobooks</p></div></div>
-<div class="headbtns"><button id="themeBtn" class="chip iconchip" aria-label="Cycle theme colour" title="Cycle theme colour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><button id="fixBtn" class="chip" hidden>Fix matches</button><button id="refreshMetaBtn" class="chip" hidden>Refresh metadata</button><button id="rescanBtn" class="chip" hidden>Rescan</button><button id="offlineBtn" class="chip" aria-pressed="false">Offline / Downloaded</button><button id="settingsBtn" class="chip">Grown-ups</button></div></header>
+<header><div class="brand"><img src="icon-192.png?v=18" onerror="this.onerror=null;this.src='logo.svg?v=18'" alt="BookSwitch logo" width="44" height="44"><div><h1>BookSwitch Web</h1><p>Audiobooks</p></div></div>
+<div class="headbtns"><button id="themeBtn" class="chip iconchip" aria-label="Cycle theme colour" title="Cycle theme colour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><button id="selectBtn" class="chip" hidden aria-pressed="false">Select books</button><button id="fixBtn" class="chip" hidden>Fix matches</button><button id="refreshMetaBtn" class="chip" hidden>Refresh metadata</button><button id="rescanBtn" class="chip" hidden>Rescan</button><button id="offlineBtn" class="chip" aria-pressed="false">Offline / Downloaded</button><button id="settingsBtn" class="chip">Grown-ups</button></div></header>
 <section id="setup" class="panel" hidden><h2>Connect Premiumize</h2>
 <p>Enter the Premiumize API key / PIN. Stored only in this browser.</p>
 <label>API key / PIN <input id="apikey" type="password" autocomplete="off"></label>
@@ -503,6 +526,21 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 <div class="fixfoot"><button id="fixSkip" class="chip">Skip</button><button id="fixCoverBtn" class="chip">Choose cover</button><button id="fixEditBtn" class="chip">Edit title/author</button></div>
 <div id="editBox" hidden><label>Title <input id="editTitle"></label><label>Author <input id="editAuthor"></label><label>Series <input id="editSeries"></label><label>Book number <input id="editNo" type="number" step="0.5"></label><button id="editSave" class="primary big">Save</button></div>
 </div></div>
+<div id="seriesModal" hidden role="dialog" aria-modal="true" aria-labelledby="seriesTitle"><div class="fixbox"><div class="fixhead"><h2 id="seriesTitle">Add to series</h2><button id="seriesClose" class="chip">Close</button></div>
+<p id="seriesSub"></p>
+<label>Existing series <select id="seriesPick"><option value="">New series…</option></select></label>
+<label>Series name <input id="seriesName" placeholder="e.g. The Boxcar Children"></label>
+<p class="hint">Book numbers are filled in from the book names where we can spot them. Change any number before saving.</p>
+<div id="seriesRows"></div>
+<p id="seriesStatus" role="status"></p>
+<div class="fixfoot"><button id="seriesSave" class="primary big">Save to series</button><button id="seriesCancel" class="chip">Cancel</button></div>
+</div></div>
+<div id="selectBar" hidden><strong id="selectCount">0 selected</strong>
+<button id="selectAllBtn" class="chip small">Select all shown</button>
+<button id="addSeriesBtn" class="chip small">Add to series</button>
+<button id="removeSeriesBtn" class="chip small">Remove from series</button>
+<button id="selectClearBtn" class="chip small">Clear</button>
+<button id="selectDoneBtn" class="chip small">Done</button></div>
 <audio id="audio" preload="metadata"></audio>
 <script>
 // BookSwitch audiobook scanner — JS translation of Android ScannerLogic.java
@@ -638,6 +676,14 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
       if (QUANTITY.has(rest.split(/\s+/)[0].toLowerCase())) return 0;
       if (rest.length >= 2) return parseFloat(m[1]);
     }
+    // "The Boxcar Children 02 - Surprise Island" / "Series #2 - Title"
+    m = x.match(/^(.+?)\s+(?:book\s*)?#?\s*(0\d|\d{1,2}(?:\.\d+)?)\s*[-–—:]\s*(.+)$/i);
+    if (m && parseFloat(m[2]) <= 99 && m[3].trim().length >= 2 &&
+        !/^\d+(?:\.\d+)?\)?$/.test(m[3].trim()) &&
+        !/\b(books|series)\s*\(?$/i.test(m[1].trim()) &&
+        (m[1].trim().split(/\s+/).length >= 2 || /^0\d$/.test(m[2]) || /#|book/i.test(x.slice(m[1].length, m[1].length + 8))) &&
+        !/^(chapter|part|disc|cd|track)\b/i.test(m[3].trim()))
+      return parseFloat(m[2]);
     return 0;
   }
   function stripLeadingOrder(name) {
@@ -689,6 +735,28 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
     if (seg.length >= 2 && isBroadcasterName(seg[seg.length - 1])) return seg.slice(0, -1).join(' - ').trim();
     return x;
   }
+
+  // Parent folder as series hint (mirrors meta.js cleanSeriesHint):
+  // "The Boxcar Children Mysteries Books 0.5-25", "The Find-Outers
+  // Series (Books 1-15) by Enid Blyton", "SPY SCHOOL SERIES".
+  function cleanSeriesHint(raw) {
+    if (!raw) return { series: '', author: '' };
+    let x = cleanFolderName(raw);
+    let author = '';
+    const by = x.match(/\s+by\s+((?:\p{Lu}\.?\s*){0,3}\p{Lu}[\p{L}'’.-]+(?:\s+\p{Lu}[\p{L}'’.-]+){0,2})\s*$/u);
+    if (by) { author = by[1].trim(); x = x.slice(0, by.index).trim(); }
+    x = x.replace(/\s*[\[(][^\])]*\bbooks?\s*\d+(?:\.\d+)?\s*(?:-|–|—|to)\s*\d+(?:\.\d+)?[^\])]*[\])]\s*/gi, ' ')
+      .replace(/\s*[\[(]\s*$/, '')
+      .replace(/\s*[-–—:]?\s*\bbooks?\s*\d+(?:\.\d+)?\s*(?:-|–|—|to)\s*\d+(?:\.\d+)?\s*$/i, '')
+      .replace(/\s*[-–—:]?\s*(complete|full|entire)?\s*(series|collection|box set|saga|trilogy|quartet)\s*$/i, '')
+      .replace(/\s+/g, ' ').replace(/\s*[-–—:,]+$/, '').trim();
+    if (x && x === x.toUpperCase() && /[A-Z]/.test(x))
+      x = x.toLowerCase().replace(/\b\w/g, c => c.toUpperCase())
+        .replace(/\bAnd\b/g, 'and').replace(/\bOf\b/g, 'of');
+    if (/^(kids|my|maggie|audiobooks?|books|library|downloads?)\b/i.test(x)) x = '';
+    return { series: x, author };
+  }
+
   function seriesEvidence(seriesName, siblings) {
     if (!siblings) return true;
     let total = 0, numbered = 0, named = 0; const nums = new Set();
@@ -699,7 +767,7 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
       if (isNumberedBookFolder(f)) { numbered++; nums.add(leadingOrderNumber(f)); }
       if (sn && norm(stripLeadingOrder(f)).includes(sn)) named++;
     }
-    if (total < 2 || total > 25) return false;
+    if (total < 2 || total > 200) return false;
     if (named >= 2 && numbered >= 1) return true;
     return numbered >= 2 && nums.size >= 2 && numbered >= Math.ceil(total * 0.6);
   }
@@ -734,7 +802,7 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
     let total = 0;
     if (siblings) for (const s of siblings) if (s && !isGenericFolder(s)) total++;
     if (seriesEvidence(stripEditionTags(p), siblings)) return [stripEditionTags(p), ''];
-    if (personLike(p) && total <= 25) return ['', p];
+    if (personLike(p) && total <= 200) return ['', p];
     return ['', ''];
   }
   function seriesCodeTitle(name) {
@@ -802,7 +870,12 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
     const nums = new Set();
     for (const f of files || []) {
       const m = base(f).match(/\bbook\s*0*(\d+(?:\.\d+)?)\b/i);
-      if (m) nums.add(parseFloat(m[1]));
+      if (m) { nums.add(parseFloat(m[1])); continue; }
+      // "Series 02 - Volume" / "Volume (Series, Book 2)" / "Series #2 - Volume"
+      const n = leadingOrderNumber(f);
+      if (n > 0 && /\s[-–—:]\s/.test(base(f)) && !/^\d/.test(base(f))) nums.add(n);
+      const paren = base(f).match(/\([^()]+(?:,|\s)(?:book|#)\s*(\d+)\)\s*$/i);
+      if (paren) nums.add(parseFloat(paren[1]));
     }
     return nums.size;
   }
@@ -821,6 +894,18 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   }
   function isLooseCollectionFiles(groupName, files) {
     if (!groupName || isNumberedBookFolder(groupName) || !files) return false;
+    // "01 - Series Name / 02 - Volume Title" in the series folder:
+    // Book 1 carries the series name, so these are books, not chapters.
+    {
+      const g = norm(stripEditionTags(cleanFolderName(groupName)));
+      const titles = new Set((files || []).filter(Boolean)
+        .map(f => norm(stripLeadingOrder(cleanTitleNoise(f)))));
+      const numbered = (files || []).filter(f => f && leadingOrderNumber(f) > 0).length;
+      const multi = [...titles].filter(t => t.split(' ').length >= 2).length;
+      if (g && titles.size >= 3 && titles.has(g) &&
+          numbered >= Math.ceil(titles.size * 0.6) &&
+          multi >= Math.ceil(titles.size * 0.6)) return true;
+    }
     if (chapterDominated(files)) return false;
     const bases = new Map(); let chap = 0, total = 0;
     for (const f of files) {
@@ -836,7 +921,21 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
       real++; if (isTrackFileName(f)) tracks++;
       titles.add(norm(stripLeadingOrder(cleanTitleNoise(f))));
     }
-    return real >= 2 && titles.size >= 2 && tracks < real * 0.5;
+    if (real >= 2 && titles.size >= 2 && tracks < real * 0.5) return true;
+    // Distinct numbered books ("Book 2 - Title", "Series 02 - Title",
+    // "Title (Series, Book 2)") are a collection, not chapters.
+    if (real >= 2 && distinctBookMarkers(files) >= 2) return true;
+    // "01 - Title" files where one title is the folder name itself
+    // (Book 1 named after the series) and the rest are distinct
+    // multi-word titles: a series folder, not chapter files.
+    if (real >= 3 && groupName) {
+      const g = norm(stripEditionTags(cleanFolderName(groupName)));
+      const numbered = (files || []).filter(f => f && leadingOrderNumber(f) > 0);
+      const multi = [...titles].filter(t => t.split(' ').length >= 2);
+      if (g && titles.has(g) && numbered.length >= Math.ceil(real * 0.6) &&
+          multi.length >= Math.ceil(real * 0.6)) return true;
+    }
+    return false;
   }
   function isLooseSeriesFile(groupName, seriesName, file) {
     if (!groupName || !seriesName || !seriesName.trim()) return false;
@@ -906,12 +1005,14 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
     let series = x.slice(0, m.index)
       .replace(/\s*[-–—:]?\s*(collection|omnibus|box set|complete|full)?\s*$/i, '')
       .replace(/\s*[-–—:]\s*$/, '').trim();
-    series = parseAuthorTitle(series)[0] || series;
+    series = cleanSeriesHint(parseAuthorTitle(series)[0] || series).series;
     if (!series || isGenericRoot(series)) return null;
     return { from, to, count: to - from + 1, series };
   }
   function expandCollectionBook(b) {
-    const range = collectionRange(b.title) || collectionRange(b.groupName) ||
+    // A range in the parent folder alone ("(Books 1-15)") describes
+    // the folder; it must not split every loose book inside it.
+    const range = collectionRange(b.title) ||
       (b.tracks.length === 1 ? collectionRange(b.tracks[0].name) : null);
     if (!range) return [b];
     const known = KNOWN_COLLECTION_TITLES[norm(range.series)] || [];
@@ -1001,7 +1102,10 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
       if (b.groupName && !single) {
         const at = parseAuthorTitle(b.groupName);
         title = at[0]; if (!author) author = at[1];
-      } else if (b.groupName && single && isTrackFileName(first.name)) {
+      } else if (b.groupName && single && isTrackFileName(first.name) &&
+                 !b.key.startsWith('file|')) {
+        // One track file inside its own book folder: folder is the title.
+        // (Loose collection files keep their own file title instead.)
         const at = parseAuthorTitle(b.groupName);
         title = at[0]; if (!author) author = at[1];
       } else {
@@ -1028,6 +1132,39 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
             : cleanChapterLabel(t.name) }))
       });
     }
+    // Loose books sharing one folder: if the folder is a series
+    // (numbered/series-pattern books, a series/collection name, one
+    // title matching the folder, or a non-person folder of 3+ books)
+    // every book inherits it, with numbers from their names. An
+    // author folder of standalones (person-like, unnumbered) does not.
+    const byGroup = new Map();
+    for (const b of out) {
+      if (!b.groupName) continue;
+      if (!byGroup.has(b.groupName)) byGroup.set(b.groupName, []);
+      byGroup.get(b.groupName).push(b);
+    }
+    for (const [groupName, group] of byGroup) {
+      if (group.length < 2 || isGenericFolder(groupName)) continue;
+      const hint = cleanSeriesHint(groupName);
+      const series = hint.series;
+      if (!series || isGenericRoot(series)) continue;
+      const numbered = group.filter(b => (b.seriesNo || 0) > 0 ||
+        leadingOrderNumber(b.title) > 0 ||
+        (b.tracks[0] && distinctBookMarkers([b.tracks[0].name]) > 0)).length;
+      const titleIsGroup = group.some(b => norm(b.title) === norm(series));
+      const authorIsGroup = group.some(b => b.author && norm(b.author) === norm(series));
+      const namedSeries = (/\b(series|collection|box set|saga)\b/i.test(groupName) ||
+        /\bbooks?\s*\d+(?:\.\d+)?\s*(?:-|–|—|to)\s*\d+/i.test(groupName)) && !personLike(series);
+      if (authorIsGroup && !numbered) continue;
+      if (!(numbered >= 2 || titleIsGroup || namedSeries ||
+            (!personLike(series) && group.length >= 3))) continue;
+      for (const b of group) {
+        if (hint.author && !b.author) b.author = hint.author;
+        if (!b.series) b.series = series;
+        if (!b.seriesNo) b.seriesNo = leadingOrderNumber(b.title) ||
+          (b.tracks[0] ? seriesIndexFromName(b.tracks[0].name) : 0) || 0;
+      }
+    }
     const expanded = out.flatMap(expandCollectionBook);
     expanded.sort((a, b) =>
       (a.series || '').localeCompare(b.series || '') ||
@@ -1039,7 +1176,7 @@ padding:2px 12px 8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
     isNumberedBookFolder, personLike, stripEditionTags, parentSeriesAuthor,
     parseAuthorTitle, isTrackFileName, isNonBookTrackName, chapterDominated,
     isLooseCollectionFiles, isLooseSeriesFile, seriesCodeTitle, seriesIndexFromName,
-    childContext, scanTree, kindFromName, isImage, collectionRange, expandCollectionBook,
+    childContext, scanTree, cleanSeriesHint, kindFromName, isImage, collectionRange, expandCollectionBook,
     isTimestampFolder, cleanChapterLabel, hasAudioDescendant, pruneTree };
 });
 
@@ -1147,7 +1284,9 @@ function defaultQuery(title,cleaned,author,authorIsNarrator,series){
  if(/^unknown author$/i.test(a))a='';
  t=stripQueryNoise(t,author);if(a)t=stripAuthorFromTitle(t,a);
  if(a&&norm(t).includes(norm(a)))a='';
- return normalizeQuery((t+' '+a).trim());}
+ let ser=(series||'').trim();
+ if(ser&&norm(t).includes(norm(ser).replace(/^the /,'')))ser='';
+ return normalizeQuery((t+' '+ser+' '+a).trim());}
 function narratorAfterMatch(existing,id3,itemEd,candNar,candEd){
  if(existing&&existing.trim())return existing.trim();
  const hasEd=!!(itemEd&&itemEd.trim());
@@ -1296,7 +1435,91 @@ function seriesIndexFromName(n){if(!n)return 0;
  let m=x.match(/\b(?:book|part|volume|vol\.?|#)\s*(\d+(?:\.\d+)?)\b/i);
  if(m)return parseFloat(m[1]);
  m=x.match(/^\s*0*(\d{1,3})(?:\.\d+)?\s*[-.:)]/);if(m)return parseFloat(m[1]);
- m=x.match(/^\s*0*(\d{1,3})\s+-\s+/);if(m)return parseFloat(m[1]);return 0;}
+ m=x.match(/^\s*0*(\d{1,3})\s+-\s+/);if(m)return parseFloat(m[1]);
+ m=x.match(/^.+?\s+(?:book\s*)?#?\s*(0\d|\d{1,2}(?:\.\d+)?)\s*[-–—:]\s+\S/);
+ if(m&&parseFloat(m[1])<=99)return parseFloat(m[1]);return 0;}
+
+
+// Parent folder as series hint: "The Boxcar Children Mysteries
+// Books 0.5-25" -> The Boxcar Children Mysteries; "The Find-Outers
+// Series (Books 1-15) by Enid Blyton" -> The Find-Outers + author;
+// "SPY SCHOOL SERIES" -> Spy School. Range/by-author/series words
+// are folder packaging, not part of the series name.
+function cleanSeriesHint(raw){
+ if(!raw)return {series:'',author:''};
+ let x=cleanBookTitle(String(raw).replace(/_/g,' ').replace(/\s+/g,' ').trim());
+ let author='';
+ const by=x.match(/\s+by\s+((?:\p{Lu}\.?\s*){0,3}\p{Lu}[\p{L}'’.-]+(?:\s+\p{Lu}[\p{L}'’.-]+){0,2})\s*$/u);
+ if(by){author=by[1].trim();x=x.slice(0,by.index).trim();}
+ x=x.replace(/\s*[\[(][^\])]*\bbooks?\s*\d+(?:\.\d+)?\s*(?:-|–|—|to)\s*\d+(?:\.\d+)?[^\])]*[\])]\s*/gi,' ')
+    .replace(/\s*[\[(]\s*$/,'')
+    .replace(/\s*[-–—:]?\s*\bbooks?\s*\d+(?:\.\d+)?\s*(?:-|–|—|to)\s*\d+(?:\.\d+)?\s*$/i,'')
+    .replace(/\s*[-–—:]?\s*(complete|full|entire)?\s*(series|collection|box set|saga|trilogy|quartet)\s*$/i,'')
+    .replace(/\s+/g,' ').replace(/\s*[-–—:,]+$/,'').trim();
+ if(x&&x===x.toUpperCase()&&/[A-Z]/.test(x))
+  x=x.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
+     .replace(/\bAnd\b/g,'and').replace(/\bOf\b/g,'of').replace(/\bThe\b/g,'The');
+ if(/^(kids|my|maggie|audiobooks?|books|library|downloads?)\b/i.test(x))x='';
+ return {series:x,author};}
+
+// General series patterns in a title/folder/file name, e.g.
+// "The Boxcar Children 02 - Surprise Island", "Boxcar Children #2 -
+// Surprise Island", "Surprise Island (The Boxcar Children, Book 2)",
+// "Magic Tree House Book 3: Mummies in the Morning". Returns
+// {series, seriesNo, title} or null. Guards stop quantity titles
+// ("12 Years a Slave"), chapter files and years being read as series.
+function parseSeriesPattern(raw){
+ if(!raw)return null;
+ let x=cleanBookTitle(String(raw).replace(/_/g,' ')
+  .replace(/\.(mp3|m4b|m4a|aac|flac|ogg|opus|wav|epub|kepub|pdf)$/i,'')
+  .replace(/\s+/g,' ').trim());
+ const cleanSeries=v=>v.replace(/\s*[-–—:,]+$/,'').replace(/^[-–—:,]+\s*/,'')
+  .replace(/,\s*$/,'').trim();
+ const ok=(series,no,title)=>{
+  series=cleanSeries(series||'');title=(title||'').trim()
+   .replace(/^[-–—:,]+\s*/,'').trim();
+  if(!series||series.length<3||!(no>0)||no>99||!title||title.length<2)return null;
+  if(/^(chapter|part|disc|cd|track|book|volume|vol)\b/i.test(title))return null;
+  if(/^\d+(?:\.\d+)?\)?$/.test(title))return null; // "Books 0.5-25" range
+  if(/\b(books|series)\s*\(?$/i.test(series))return null;
+  if(/^(the\s+)?(complete|collection|omnibus)$/i.test(series))return null;
+  if(/^(19|20)\d\d$/.test(String(no)))return null;
+  return {series,seriesNo:no,title};};
+ // Title-first, series-after: "Surprise Island The Boxcar Children
+ // Mysteries, Book 2", "The Caboose Mystery The Boxcar Children
+ // Mysteries, Vol. 11", "The Lighthouse Mystery The Boxcar
+ // Children Mysteries #8". Marker at the end; split title/series
+ // at a dash or at the series' leading "The".
+ let m=x.match(/^(.+?)(?:\s*,\s*|\s+)(?:book|volume|vol\.?|#)\s*(\d+(?:\.\d+)?)\s*$/i);
+ if(m){
+  const head=m[1].trim(),no=parseFloat(m[2]);
+  const dash=head.split(/\s+[-–—]\s+/);
+  if(dash.length>=2){const r=ok(dash.slice(1).join(' - '),no,dash[0]);if(r)return r;}
+  let split=-1,idx=0;
+  while(true){const i=head.toLowerCase().indexOf(' the ',idx);
+   if(i<0)break;if(i>0)split=i;idx=i+1;}
+  if(split>0){const r=ok(head.slice(split+1),no,head.slice(0,split));if(r)return r;}
+ }
+ m=x.match(/^(.+?)\s*\(([^()]+?)(?:,|\s+)?\s*(?:book|volume|vol\.?|#)\s*(\d+(?:\.\d+)?)\)\s*$/i);
+ if(m)return ok(m[2],parseFloat(m[3]),m[1]);
+ m=x.match(/^(.+?)\s*\(([^()]+?)\s+#\s*(\d+(?:\.\d+)?)\)\s*$/i);
+ if(m)return ok(m[2],parseFloat(m[3]),m[1]);
+ m=x.match(/^(.+?)\s*[-–—:]\s*(?:book|volume|vol\.?|part|#)\s*(\d+(?:\.\d+)?)\s*(?:[-–—:]\s*|\s+)(.+)$/i);
+ if(m)return ok(m[1],parseFloat(m[2]),m[3]);
+ m=x.match(/^(.+?)\s+(?:book|volume|vol\.?|part|#)\s*(\d+(?:\.\d+)?)\s*(?:[-–—:]\s*|\s+)(.+)$/i);
+ if(m&&!/^(book|part|chapter)$/i.test(m[1].trim()))return ok(m[1],parseFloat(m[2]),m[3]);
+ // Plain number: "Series Name 02 - Volume Title". Require a
+ // multi-word series or a zero-padded number, so "Apollo 13 - ..."
+ // style one-word names and quantity titles stay untouched.
+ m=x.match(/^(.+?)\s+(0\d|\d{1,2}(?:\.\d+)?)\s*[-–—:]\s*(.+)$/);
+ if(m){const series=m[1].trim(),words=series.split(/\s+/).length;
+  const last=norm(series).split(' ').pop();
+  if((words>=2||/^0\d$/.test(m[2]))&&!/^(years|year|men|women|days|hours|ways|things|steps|rules|secrets)$/.test(last))
+   return ok(series,parseFloat(m[2]),m[3]);}
+ m=x.match(/^(.+?)\s+#\s*(\d+(?:\.\d+)?)\s+(.+)$/);
+ if(m)return ok(m[1],parseFloat(m[2]),m[3]);
+ return null;}
+
 // Known series order (reading order) — Android gets this from Audible
 // relationships; offline fallback so shelves sort correctly pre-match.
 const KNOWN_SERIES=[
@@ -1309,36 +1532,114 @@ const KNOWN_SERIES=[
   ['sunset of the sabertooth',7],['midnight on the moon',8],
   ['dolphins at daybreak',9],['ghost town at sundown',10],['lions at lunchtime',11],
   ['polar bears past bedtime',12]]},
+ {series:'The Boxcar Children',author:'Gertrude Chandler Warner',books:[
+  ['boxcar children',1],['surprise island',2],['yellow house mystery',3],
+  ['mystery ranch',4],['mikes mystery',5],['blue bay mystery',6],
+  ['woodshed mystery',7],['lighthouse mystery',8],['mountain top mystery',9],
+  ['schoolhouse mystery',10],['caboose mystery',11],['houseboat mystery',12],
+  ['snowbound mystery',13],['tree house mystery',14],['bicycle mystery',15],
+  ['mystery in the sand',16],['mystery behind the wall',17],
+  ['bus station mystery',18],['benny uncovers a mystery',19],['aldens of fair meadow farm',0.5]]},
  {series:'Harry Potter',author:'J. K. Rowling',books:[
   ['philosophers stone',1],['chamber of secrets',2],['prisoner of azkaban',3],
   ['goblet of fire',4],['order of the phoenix',5],['half blood prince',6],['deathly hallows',7]]}];
 function detectSeries(book){
  if(book.seriesManual)return book;
  let title=cleanBookTitle(book.title||'');book.title=title;
+ let parsedNo=false;
+ // Folder hint first when the title contains it (series-after
+ // titles): "The Lightning Thief Percy Jackson and the Olympians,
+ // Book 1" inside "Percy Jackson & the Olympians" must split at the
+ // hint, not at the last "the".
+ const earlyHint=cleanSeriesHint(book.groupName);
+ if(earlyHint.series){
+  const nt0=norm(title),nh0=norm(earlyHint.series);
+  const at=nt0.indexOf(nh0);
+  if(at>0){
+   const marker0=title.match(/\b(?:book|volume|vol\.?|#)\s*(\d+(?:\.\d+)?)\s*$/i);
+   if(marker0){
+    // map normalized index back approximately via word count
+    const beforeWords=nt0.slice(0,at).trim().split(' ').filter(Boolean).length;
+    const before=title.split(/\s+/).slice(0,beforeWords).join(' ')
+     .replace(/\s*[-–—:,]+$/,'').trim();
+    if(before){book.title=title=before;book.series=earlyHint.series;
+     book.seriesNo=parseFloat(marker0[1]);parsedNo=true;}
+   }
+  }
+ }
+ // "Series 02 - Volume" / "Volume (Series, Book 2)" in title, folder
+ // or file name: split into series + number + clean volume title so
+ // matching searches the volume, not the whole collection string.
+ for(const srcText of parsedNo?[]:[title,
+   (book.tracks&&book.tracks[0])?book.tracks[0].name:'']){
+  const pat=parseSeriesPattern(srcText);
+  if(pat){book.series=pat.series;book.seriesNo=pat.seriesNo;
+   if(norm(pat.title)!==norm(title)||srcText===title){book.title=pat.title;title=pat.title;}
+   parsedNo=true;break;}}
+ // Leading number + a series folder: "02 - Surprise Island" inside
+ // "The Boxcar Children" (scanner also assigns this; saved libraries
+ // from older scans get fixed here without a rescan).
+ if(book.groupName&&!book.series){
+  const lead=title.match(/^0*(\d{1,2}(?:\.\d+)?)\s*[-–—:.]\s*(.+)$/);
+  const g=cleanBookTitle(book.groupName)
+   .replace(/\s*[-–—:]?\s*(collection|series|box set)\s*$/i,'').trim();
+  if(lead&&g&&norm(g)!==norm(lead[2])&&!/^(chapter|part|disc|cd|track)\b/i.test(lead[2])
+   &&!isBadAuthor(g)&&norm(g)!==norm(book.author)){
+   book.series=g;book.seriesNo=parseFloat(lead[1]);book.title=lead[2].trim();title=book.title;parsedNo=true;}}
  const src=title+' '+(book.groupName||'');
  const knownTitle=norm(title).replace(/^(the )?chronicles of narnia /,'')
   .replace(/^chronicles of narnia /,'');
  for(const k of KNOWN_SERIES){
   const inTitle=norm(title).includes(norm(k.series).replace(/^the /,''))
    ||norm(book.series||'').includes(norm(k.series).replace(/^the /,''));
-  for(const [frag,no] of k.books){
+  for(const [frag,no] of [...k.books].sort((a,b)=>b[0].length-a[0].length)){
    if(knownTitle.includes(frag)||norm(title).includes(frag)){
     if(inTitle||knownTitle.includes(frag)){
-     book.series=k.series;if(!book.seriesManual)book.seriesNo=no;book.authorTrusted=true;
+     if(!book.series||norm(book.series).includes(norm(k.series).replace(/^the /,''))
+        ||norm(k.series).includes(norm(book.series).replace(/^the /,'')))
+      book.series=k.series;
+     if(!book.seriesManual&&!parsedNo&&!(book.seriesNo>0&&norm(title)===norm(k.series)))book.seriesNo=no;book.authorTrusted=true;
      if((isBadAuthor(book.author)||authorSurnameMatch(book.author,k.author))&&!book.authorManual)book.author=k.author;
      // Volume title without series prefix, like Android applied title.
      const seg=title.split(/\s+[-–—:]\s+/);
      if(seg.length>=2&&norm(seg[0]).includes(norm(k.series).replace(/^the /,'')))
       book.title=seg.slice(1).join(' - ').trim();
      return book;}}}}
- const rules=[[/^Harry Potter\b/i,'Harry Potter'],[/^Adrian Mole\b/i,'Adrian Mole'],
+ // Parent folder hint: series folder packaging cleaned off; books
+ // inside inherit it (title-only files, "Beginning" prequel with no
+ // number, series-after titles without a "The" to split on).
+ const hint=cleanSeriesHint(book.groupName);
+ if(hint.author&&isBadAuthor(book.author)&&!book.authorManual)book.author=hint.author;
+ if(hint.series&&!book.series){
+  const nt=norm(title),nh=norm(hint.series);
+  const marker=title.match(/\b(?:book|volume|vol\.?|#)\s*(\d+(?:\.\d+)?)\s*$/i);
+  if(nt.includes(nh)){
+   book.series=hint.series;
+   if(marker)book.seriesNo=parseFloat(marker[1]);
+   const before=title.slice(0,nt.indexOf(nh)).replace(/\s*[-–—:,]+$/,'').trim();
+   // title-first: volume title sits before the series name
+   const wordsBefore=before.split(/\s+/).filter(Boolean).length;
+   if(before&&wordsBefore>=1&&norm(before)!==nh&&marker)book.title=title=before;
+   parsedNo=!!marker;
+  }else if(book.tracks&&book.tracks.length===1&&
+   !(/^(\p{Lu}[\p{L}'’.-]*\s+){1,3}\p{Lu}[\p{L}'’.-]*$/u.test(hint.series)
+     &&!/\b(the|of|and|mysteries|adventures)\b/i.test(hint.series))){
+   // One file per book inside a named series folder (not an author
+   // folder of standalones: person-like hint, no number evidence).
+   book.series=hint.series;
+   if(marker)book.seriesNo=parseFloat(marker[1]);
+   else if(/\b(beginning|prequel)\b/i.test(title))book.seriesNo=0.5;
+   parsedNo=!!book.seriesNo;
+  }
+ }
+ const rules=[[/^Harry Potter\\b/i,'Harry Potter'],[/^Adrian Mole\b/i,'Adrian Mole'],
   [/\bMalory Towers\b/i,'Malory Towers'],[/\bNaughtiest Girl\b/i,'The Naughtiest Girl'],
   [/^The Mystery of\b/i,'The Five Find-Outers'],
   [/^(The )?Chronicles of Narnia\b/i,'The Chronicles of Narnia']];
  for(const [re,name] of rules)if(re.test(title)){book.series=name;
   if(!book.seriesNo)book.seriesNo=seriesIndexFromName(src);return book;}
  let m=src.match(/\(([^()#]+?)(?:,|\s+#|\s+book)\s*#?(\d+(?:\.\d+)?)\)/i);
- if(m&&m[1].trim().length>2){book.series=m[1].trim();book.seriesNo=parseFloat(m[2]);return book;}
+ if(m&&m[1].trim().length>2){book.series=m[1].replace(/,\s*$/,'').trim();book.seriesNo=parseFloat(m[2]);return book;}
  m=title.match(/^(.+?)\s+(?:book|#)\s*(\d+(?:\.\d+)?)\s*[-:]\s*(.+)$/i);
  if(m){book.series=m[1].trim();book.seriesNo=parseFloat(m[2]);return book;}
  m=src.match(/\bbook\s+(\d+(?:\.\d+)?)\s+of\s+(?:the\s+)?(.+?)(?:\s+series)?$/i);
@@ -1394,13 +1695,15 @@ function mayMergeBooks(a,b){
 
 const COLLECTION_TITLES={'magic tree house':['Dinosaurs Before Dark','The Knight at Dawn','Mummies in the Morning','Pirates Past Noon','Night of the Ninjas','Afternoon on the Amazon','Sunset of the Sabertooth','Midnight on the Moon','Dolphins at Daybreak','Ghost Town at Sundown','Lions at Lunchtime','Polar Bears Past Bedtime']};
 function collectionRangeOf(b){
- for(const src of [b.title,b.groupName,(b.tracks&&b.tracks.length===1)?b.tracks[0].name:'']){
+ // Only the book's own title/file can make it a collection; a range
+ // in the parent folder ("(Books 1-15)") describes the folder.
+ for(const src of [b.title,(b.tracks&&b.tracks.length===1)?b.tracks[0].name:'']){
   if(!src)continue;
   const m=String(src).match(/\bbooks?\s*(\d{1,2})\s*(?:-|–|—|to)\s*(\d{1,2})\b/i);
   if(!m)continue;
   const from=+m[1],to=+m[2];if(!(to>from)||to-from>30)continue;
   let series=String(src).slice(0,m.index).replace(/\s*[-–—:]?\s*(collection|omnibus|box set|complete|full)?\s*$/i,'').replace(/\s*[-–—:]\s*$/,'').trim();
-  series=cleanBookTitle(series);
+  series=cleanSeriesHint(cleanBookTitle(series)).series;
   if(series)return{from,to,count:to-from+1,series};}
  return null;}
 function expandCollections(list){
@@ -1488,6 +1791,8 @@ function scoreCandidate(book,c,explicitQuery){detectSeries(book);
  if(isJunkAuthor(c.author)&&!isbnHit){sc=Math.min(sc,effA&&authorSurnameMatch(effA,c.author)?sc:49);why.push('illustrator/composer, not author');}
  if(book.series&&norm(ct).includes(norm(book.series).replace(/^the /,''))){
   sc=Math.min(100,sc+3);why.push('series match');}
+ if(book.series&&c.candSeries&&norm(c.candSeries).replace(/^the /,'')===norm(book.series).replace(/^the /,'')){
+  sc=Math.min(100,sc+3);why.push('series match');}
  let cn=c.seriesNo||seriesIndexFromName(c.title);
  if(!cn){const ctN=norm(ct);for(const k of KNOWN_SERIES)for(const [frag,no] of k.books)if(ctN.includes(frag)){cn=no;break;}}
  if(book.seriesNo>0&&cn>0&&Math.abs(book.seriesNo-cn)>0.01&&!isbnHit&&tc<92){
@@ -1572,6 +1877,8 @@ async function fetchCandidates(book,explicitQuery,fetchJson){
    queries.push(qAuthor?'intitle:"'+qTitle+'" inauthor:"'+qAuthor+'"':'intitle:"'+qTitle+'"');
    for(const a of altTitles)queries.push(qAuthor?'intitle:"'+a+'" inauthor:"'+qAuthor+'"':'intitle:"'+a+'"');
    queries.push(('"'+qTitle+'" '+surname).trim());
+   if(book.series)queries.push('"'+qTitle+'" "'+normalizeQuery(book.series)+'"');
+   if(book.series&&book.seriesNo)queries.push(normalizeQuery(book.series)+' book '+book.seriesNo+' '+qTitle);
    for(const a of altTitles)queries.push(a);
    queries.push(qTitle);}
   else queries=[explicitQuery];
@@ -1614,8 +1921,10 @@ async function fetchCandidates(book,explicitQuery,fetchJson){
    terms=[];const edT=editionQueryTerms(editionOfBook(book));
    if(edT)terms.push((fullT+' '+edT).trim());
    terms.push((fullT+' '+qAuthor).trim());
+   if(book.series)terms.push((qTitle+' '+normalizeQuery(book.series)).trim());
+   if(book.series&&qAuthor)terms.push((normalizeQuery(book.series)+' '+qAuthor).trim());
    for(const v of titleQueryVariants(book.title))if(!terms.includes(v))terms.push(v);
-   terms=terms.slice(0,4);}
+   terms=[...new Set(terms.filter(Boolean))].slice(0,5);}
   for(const term of terms){let exact=false;
    for(const media of['audiobook','ebook']){try{
     const j=await fetchJson('https://itunes.apple.com/search?limit=15&country=GB&media='+media+'&term='+encodeURIComponent(term),6000);
@@ -1640,6 +1949,7 @@ async function fetchCandidates(book,explicitQuery,fetchJson){
    +(qAuthor?'&author='+encodeURIComponent(qAuthor):'')
    :'&keywords='+encodeURIComponent(term));
   if(structured)queries.push('&keywords='+encodeURIComponent(term));
+  if(structured&&book.series)queries.push('&keywords='+encodeURIComponent((qTitle+' '+book.series).trim()));
   for(const host of['https://api.audible.co.uk','https://api.audible.com']){
    for(const aq of queries){try{
     const j=await fetchJson(host+'/1.0/catalog/products?num_results=15&products_sort_by=Relevance&response_groups=product_desc,product_attrs,contributors,media,relationships&image_sizes=500'+aq,6000);
@@ -1695,7 +2005,7 @@ return {cleanDesc,expandCollections,cleanBookTitle,isJunkAuthor,pickAuthor,sourc
  hardExcludeCommentary,isDerivativeWork,derivativeDownRanked,autoApplyDecision,
  exactTitleFloor,confidence,titleTokenScore,primaryAuthor,authorScore,
  authorSurnameMatch,isPlaceholderAuthor,isPublisherAuthor,isBadAuthor,isbnNorm,
- extractIsbn,titleQueryVariants,seriesIndexFromName,detectSeries,editionOfBook,
+ extractIsbn,titleQueryVariants,seriesIndexFromName,parseSeriesPattern,cleanSeriesHint,detectSeries,editionOfBook,
  differentEdition,dedupeBooks,needsBetterMatch,scoreCandidate,autoApplySafe,
  applyMatch,fetchCandidates,KNOWN_SERIES};
 });
@@ -2277,6 +2587,62 @@ return{scanLibrary,pool,withTimeout,friendlyError,normalizeLibrary};
     return (books || []).filter(b => matchesQuery(bookText(b), query));
   }
 
+
+  // --- Multi-select: add many books to a series manually ---
+  // Number already carried by a book: its seriesNo, a series pattern
+  // in title/folder/file name, or a leading number.
+  function detectedSeriesNo(b) {
+    const own = no(b);
+    if (own) return own;
+    const texts = [b && b.title, b && b.groupName,
+      b && b.tracks && b.tracks[0] && b.tracks[0].name];
+    for (const t of texts) {
+      if (!t) continue;
+      const x = clean(t).replace(/\.(mp3|m4b|m4a|aac|flac|ogg|opus|wav)$/i, '');
+      let m = x.match(/\b(?:book|volume|vol\.?|part|#)\s*(\d+(?:\.\d+)?)\b/i);
+      if (m) return parseFloat(m[1]);
+      m = x.match(/^.+?\s+(?:book\s*)?#?\s*(0\d|\d{1,2}(?:\.\d+)?)\s*[-–—:]\s+\S/i);
+      if (m && parseFloat(m[1]) <= 99) return parseFloat(m[1]);
+      m = x.match(/^0*(\d{1,2}(?:\.\d+)?)\s*[-–—:.]\s*\S/);
+      if (m) return parseFloat(m[1]);
+    }
+    return 0;
+  }
+  // Plan assignments for the selected books (in the order given):
+  // detected numbers are kept; the rest continue after the highest
+  // number already in the target series (or the highest detected).
+  // Numbers stay editable in the UI before saving.
+  function planSeriesAssignment(allBooks, selected, seriesName) {
+    const name = clean(seriesName);
+    const key = normKey(name);
+    let next = 0;
+    for (const b of allBooks || []) {
+      if (normKey(seriesNameOf(b)) === key && !(selected || []).includes(b))
+        next = Math.max(next, no(b));
+    }
+    const used = new Set();
+    const rows = (selected || []).map(b => {
+      const detected = detectedSeriesNo(b);
+      if (detected) used.add(detected);
+      return { book: b, seriesNo: detected, detected: !!detected };
+    });
+    next = Math.max(next, ...used, 0);
+    for (const row of rows) {
+      if (!row.seriesNo) { next += 1; while (used.has(next)) next += 1; row.seriesNo = next; used.add(next); }
+    }
+    return rows;
+  }
+  const seriesNameOf = b => clean(b && b.series);
+  function existingSeriesNames(allBooks) {
+    const map = new Map();
+    for (const b of allBooks || []) {
+      const name = seriesNameOf(b);
+      if (name) map.set(normKey(name), name);
+    }
+    return [...map.values()].sort((a, b) =>
+      a.replace(/^(the|a|an)\s+/i, '').localeCompare(b.replace(/^(the|a|an)\s+/i, ''), 'en-GB', { numeric: true }));
+  }
+
   // --- Chapter finder ---
   function chapterDuration(track) {
     const t = track || {};
@@ -2340,7 +2706,8 @@ return{scanLibrary,pool,withTimeout,friendlyError,normalizeLibrary};
 
   return { UNKNOWN, normKey, isUnknownAuthor, authorName, seriesName,
     bookCmp, fracOf, progressSummary, groupSeries, groupAuthors,
-    authorSections, filterBooks, chapterDuration, chapterEntries,
+    authorSections, filterBooks, detectedSeriesNo, planSeriesAssignment, existingSeriesNames,
+    chapterDuration, chapterEntries,
     filterChapters, searchChapters };
 });
 
@@ -3038,7 +3405,8 @@ get customLinks(){try{return JSON.parse(localStorage.getItem('discover_custom_li
 get firstSeen(){try{return JSON.parse(localStorage.getItem((window.BookSwitchHome&&BookSwitchHome.SEEN_KEY)||'maggies_library_first_seen_v1')||'null')}catch{return null}},set firstSeen(v){localStorage.setItem((window.BookSwitchHome&&BookSwitchHome.SEEN_KEY)||'maggies_library_first_seen_v1',JSON.stringify(v))}};
 let books=(window.BookSwitchScan?BookSwitchScan.normalizeLibrary(store.library):store.library),current=null,trackIdx=0,sleepAt=0,demo=false,scanning=false;
 let offlineOnly=false,offlineRecords=[],objectUrl='';const downloading=new Set();
-let view='home',detail=null; // browse: home | library | series | authors | discover
+let view='home',detail=null;
+let selecting=false;const selectedIds=new Set();let visibleBooks=[]; // browse: home | library | series | authors | discover
 let discoverCat='trending-kids',discoverItems=[],discoverLoading=false,discoverError='',discoverDetail=null,discoverGen=0;
 const audio=$('audio'),linkCache=new Map();
 let loadedKey='',loadedTrackId='',loadedSrc='',loadToken=0; // single persistent <audio> (in index.html, outside routing)
@@ -3170,6 +3538,7 @@ $('refreshMetaBtn').onclick=()=>{localStorage.removeItem('meta_cache');enrichMet
 let fixQueue=[],fixIdx=0,fixBook=null,fixCand=[];
 function updateFixBtn(){const need=books.filter(b=>Meta.needsBetterMatch(b)).length;
  $('fixBtn').hidden=!books.length;$('refreshMetaBtn').hidden=!books.length;
+ $('selectBtn').hidden=!books.length;
  $('fixBtn').textContent=need?'Fix matches ('+need+')':'Fix matches';}
 function openFix(queue){fixQueue=queue;fixIdx=0;$('fixModal').hidden=false;fixStep();}
 function fixStep(){while(fixIdx<fixQueue.length&&!Meta.needsBetterMatch(fixQueue[fixIdx])
@@ -3190,7 +3559,12 @@ async function fixSearch(){const q=$('fixQuery').value.trim();
  const isDefault=q===Meta.defaultQuery(fixBook.title,
   Meta.stripQueryNoise(fixBook.title,fixBook.author),
   Meta.isBadAuthor(fixBook.author)?'':fixBook.author,false,fixBook.series);
- try{fixCand=await Meta.fetchCandidates(fixBook,isDefault?null:q,fetchJson);}
+ try{fixCand=await Meta.fetchCandidates(fixBook,isDefault?null:q,fetchJson);
+  if(!fixCand.length){
+   const broad=Meta.normalizeQuery(Meta.stripQueryNoise(fixBook.title,'')
+    .replace(/\b(book|volume|vol|part)\s*\d+\b/gi,' ').replace(/\b\d{1,2}\b/g,' ')
+    +' '+(fixBook.series||''));
+   if(broad&&broad!==q)fixCand=await Meta.fetchCandidates(fixBook,broad,fetchJson);}}
  catch(e){fixCand=[];$('fixStatus').textContent='Search failed — check connection and retry.';return;}
  $('fixStatus').textContent=fixCand.length?fixCand.length+' matches — tap the right one'
   :'No matches found — edit keywords and search again.';
@@ -3245,6 +3619,100 @@ $('editSave').onclick=()=>{const b=fixBook;if(!b)return;
  saveOverride(b);books=tidy(books);store.library=books;render();updateFixBtn();
  $('editBox').hidden=true;$('fixStatus').textContent='Saved.';
  if(current===b)openBook(b);};
+
+
+// Multi-select: tick many books, add them to a new/existing series
+// (numbers detected from names, editable), or remove from a series.
+// Saved in meta_overrides + library, so it survives reload/rescan
+// and works offline. seriesManual stops auto-detection undoing it.
+function selectedBooks(){
+ const ordered=[...visibleBooks,...books];
+ const seen=new Set(),out=[];
+ for(const b of ordered)if(selectedIds.has(b.id)&&!seen.has(b.id)){seen.add(b.id);out.push(b);}
+ return out;}
+function updateSelectUi(){
+ document.body.classList.toggle('selecting',selecting);
+ $('selectBar').hidden=!selecting;
+ $('selectBtn').textContent=selecting?'Done selecting':'Select books';
+ $('selectBtn').setAttribute('aria-pressed',String(selecting));
+ $('selectCount').textContent=selectedIds.size+' selected';
+ $('addSeriesBtn').disabled=!selectedIds.size;
+ $('removeSeriesBtn').disabled=!selectedIds.size;}
+function setSelecting(on){selecting=on;if(!on)selectedIds.clear();updateSelectUi();render();}
+function toggleSelected(b){
+ if(selectedIds.has(b.id))selectedIds.delete(b.id);else selectedIds.add(b.id);
+ updateSelectUi();render();}
+$('selectBtn').onclick=()=>setSelecting(!selecting);
+$('selectDoneBtn').onclick=()=>setSelecting(false);
+$('selectClearBtn').onclick=()=>{selectedIds.clear();updateSelectUi();render();};
+$('selectAllBtn').onclick=()=>{for(const b of visibleBooks)selectedIds.add(b.id);
+ updateSelectUi();render();};
+function guessSeriesName(list){
+ const counts=new Map();
+ for(const b of list){for(const v of [b.series,b.groupName]){
+  const name=(v||'').replace(/\s*[-–—:]?\s*(collection|series|box set)\s*$/i,'').trim();
+  if(name&&!/^(kids|my|maggie)/i.test(name))counts.set(name,(counts.get(name)||0)+1);}}
+ let best='',bestN=1;
+ for(const [name,n] of counts)if(n>bestN){best=name;bestN=n;}
+ return best;}
+let seriesRows=[];
+function renderSeriesRows(){
+ const name=$('seriesName').value.trim();
+ seriesRows=Browse.planSeriesAssignment(books,selectedBooks(),name);
+ const el=$('seriesRows');el.innerHTML='';
+ for(const row of seriesRows){
+  const div=document.createElement('div');div.className='series-row';
+  const info=document.createElement('div');
+  const strong=document.createElement('strong');strong.textContent=row.book.title;info.appendChild(strong);
+  const small=document.createElement('small');
+  small.textContent=[row.book.author||'Unknown author',
+   row.book.series?'now: '+row.book.series+(row.book.seriesNo?' Book '+row.book.seriesNo:''):'',
+   row.detected?'number spotted from its name':''].filter(Boolean).join(' · ');
+  info.appendChild(small);div.appendChild(info);
+  const input=document.createElement('input');
+  input.type='number';input.min='0';input.step='0.5';input.value=row.seriesNo;
+  input.dataset.bookId=row.book.id;
+  input.setAttribute('aria-label','Book number for '+row.book.title);
+  div.appendChild(input);el.appendChild(div);}}
+function openSeriesModal(){
+ const list=selectedBooks();if(!list.length)return;
+ $('seriesSub').textContent=list.length+' book'+(list.length===1?'':'s')+' selected';
+ const pick=$('seriesPick');pick.innerHTML='<option value="">New series…</option>';
+ for(const name of Browse.existingSeriesNames(books)){
+  const o=document.createElement('option');o.value=name;o.textContent=name;pick.appendChild(o);}
+ const guess=guessSeriesName(list);
+ $('seriesName').value=guess;
+ pick.value=Browse.existingSeriesNames(books).includes(guess)?guess:'';
+ $('seriesStatus').textContent='';
+ $('seriesModal').hidden=false;renderSeriesRows();
+ $('seriesName').focus();}
+$('addSeriesBtn').onclick=openSeriesModal;
+$('seriesPick').onchange=()=>{if($('seriesPick').value)$('seriesName').value=$('seriesPick').value;
+ renderSeriesRows();};
+$('seriesName').addEventListener('input',()=>{
+ const names=Browse.existingSeriesNames(books);
+ $('seriesPick').value=names.includes($('seriesName').value.trim())?$('seriesName').value.trim():'';});
+function closeSeriesModal(){$('seriesModal').hidden=true;}
+$('seriesClose').onclick=closeSeriesModal;
+$('seriesCancel').onclick=closeSeriesModal;
+$('seriesSave').onclick=()=>{
+ const name=$('seriesName').value.trim();
+ if(!name){$('seriesStatus').textContent='Give the series a name first.';$('seriesName').focus();return;}
+ const inputs=[...document.querySelectorAll('#seriesRows input')];
+ let saved=0;
+ for(const input of inputs){
+  const b=books.find(x=>x.id===input.dataset.bookId);if(!b)continue;
+  b.series=name;b.seriesNo=parseFloat(input.value)||0;b.seriesManual=true;
+  saveOverride(b);saved++;}
+ books=tidy(books);store.library=books;
+ closeSeriesModal();selectedIds.clear();selecting=false;updateSelectUi();render();updateFixBtn();
+ $('status').textContent=saved+' book'+(saved===1?'':'s')+' added to '+name;};
+$('removeSeriesBtn').onclick=()=>{
+ const list=selectedBooks();if(!list.length)return;
+ for(const b of list){b.series='';b.seriesNo=0;b.seriesManual=true;saveOverride(b);}
+ books=tidy(books);store.library=books;
+ selectedIds.clear();selecting=false;updateSelectUi();render();updateFixBtn();
+ $('status').textContent=list.length+' book'+(list.length===1?'':'s')+' removed from their series';};
 
 // Offline downloads (IndexedDB): download, remove, badges, filter.
 function offlineState(b){return Offline.stateFor(b,offlineRecords);}
@@ -3329,7 +3797,7 @@ function card(b,cont,tag){const raw=progressForBook(b);
  const p=Playback.normalizeProgress(raw);const el=document.createElement('button');el.className='card';
  const frac=Playback.progressFrac(raw,(b.tracks||[]).length);
  const st=offlineState(b);
- el.innerHTML='<div class="cover"></div><h3></h3><p class="au"></p><span class="badge"></span>'+
+ el.innerHTML='<span class="pick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div class="cover"></div><h3></h3><p class="au"></p><span class="badge"></span>'+
   (st.complete?' <span class="badge offline">Downloaded \u2022 Offline ready</span>'
    :st.partial?' <span class="badge offline-partial">Downloaded '+st.downloaded+'/'+st.total+'</span>':'')+
   (cont?'<span class="continue-meta"></span>':'')+(tag?' <span class="badge home-tag"></span>':'')+
@@ -3345,7 +3813,10 @@ function card(b,cont,tag){const raw=progressForBook(b);
  if(cont){const left=Playback.timeLeftLabel(b,raw);
   el.querySelector('.continue-meta').textContent=
    Playback.chapterLabel(b,raw)+(left?' \u00b7 '+left:'');}
- el.onclick=()=>openBook(b,!!cont);return el;}
+ if(!visibleBooks.some(x=>x.id===b.id))visibleBooks.push(b);
+ el.classList.toggle('selected',selectedIds.has(b.id));
+ el.setAttribute('aria-pressed',String(selectedIds.has(b.id)));
+ el.onclick=()=>{if(selecting){toggleSelected(b);return;}openBook(b,!!cont);};return el;}
 function shelfInto(grid,name,items){const h=document.createElement('h2');h.className='shelf';
  h.textContent=name;grid.appendChild(h);
  const g=document.createElement('div');g.className='grid';
@@ -3408,7 +3879,7 @@ async function loadDiscover(force){
 function discoverCard(it){
  const owned=Discover.matchOwned(it,books);
  const el=document.createElement('button');el.className='card discover-card';
- el.innerHTML='<div class="cover"></div><h3></h3><p class="au"></p><span class="badge"></span>'+
+ el.innerHTML='<span class="pick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div class="cover"></div><h3></h3><p class="au"></p><span class="badge"></span>'+
   (owned?' <span class="badge owned">In your library</span>':'');
  const cov=el.querySelector('.cover');
  if(it.cover)cov.style.backgroundImage="url('"+it.cover.replace(/'/g,'')+"')";
@@ -3539,7 +4010,7 @@ function renderHome(grid,base,q){
  if(!cont.length&&!recent.length&&!fresh.length)
   grid.innerHTML='<p class="empty">Everything here has been listened to — browse the Library or Discover for more.</p>';}
 
-function render(){const q=$('search').value.trim();
+function render(){visibleBooks=[];const q=$('search').value.trim();
  document.querySelectorAll('#browseTabs .btab').forEach(t=>
   t.setAttribute('aria-pressed',String(t.dataset.view===view)));
  $('search').placeholder=detail?'Search these books'
@@ -3790,7 +4261,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=17').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=18').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 // First-open disclaimer (v16): shown once, dismissed flag is
 // version-independent so updates never re-show it.
 (function initDisclaimer(){const KEY='bookswitch_web_disclaimer_seen_v1';let seen=false;

@@ -1,10 +1,10 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>BookSwitch Web</title>
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="googlebot" content="noindex,nofollow">
-<link rel="manifest" href="manifest.webmanifest?v=17"><link rel="icon" href="favicon.ico?v=17" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=17"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png?v=17"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=17"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-title" content="BookSwitch Web">
-<script src="themes.js?v=17"></script><link rel="stylesheet" href="styles.css?v=17"><style>[hidden]{display:none!important}.brand{display:flex;gap:12px;align-items:center}.brand svg,.brand img{width:44px;height:44px;flex:none;border-radius:10px}</style></head><body>
-<header><div class="brand"><img src="icon-192.png?v=17" onerror="this.onerror=null;this.src='logo.svg?v=17'" alt="BookSwitch logo" width="44" height="44"><div><h1>BookSwitch Web</h1><p>Audiobooks</p></div></div>
-<div class="headbtns"><button id="themeBtn" class="chip iconchip" aria-label="Cycle theme colour" title="Cycle theme colour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><button id="fixBtn" class="chip" hidden>Fix matches</button><button id="refreshMetaBtn" class="chip" hidden>Refresh metadata</button><button id="rescanBtn" class="chip" hidden>Rescan</button><button id="offlineBtn" class="chip" aria-pressed="false">Offline / Downloaded</button><button id="settingsBtn" class="chip">Grown-ups</button></div></header>
+<link rel="manifest" href="manifest.webmanifest?v=18"><link rel="icon" href="favicon.ico?v=18" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=18"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png?v=18"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=18"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-title" content="BookSwitch Web">
+<script src="themes.js?v=18"></script><link rel="stylesheet" href="styles.css?v=18"><style>[hidden]{display:none!important}.brand{display:flex;gap:12px;align-items:center}.brand svg,.brand img{width:44px;height:44px;flex:none;border-radius:10px}</style></head><body>
+<header><div class="brand"><img src="icon-192.png?v=18" onerror="this.onerror=null;this.src='logo.svg?v=18'" alt="BookSwitch logo" width="44" height="44"><div><h1>BookSwitch Web</h1><p>Audiobooks</p></div></div>
+<div class="headbtns"><button id="themeBtn" class="chip iconchip" aria-label="Cycle theme colour" title="Cycle theme colour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><button id="selectBtn" class="chip" hidden aria-pressed="false">Select books</button><button id="fixBtn" class="chip" hidden>Fix matches</button><button id="refreshMetaBtn" class="chip" hidden>Refresh metadata</button><button id="rescanBtn" class="chip" hidden>Rescan</button><button id="offlineBtn" class="chip" aria-pressed="false">Offline / Downloaded</button><button id="settingsBtn" class="chip">Grown-ups</button></div></header>
 <section id="setup" class="panel" hidden><h2>Connect Premiumize</h2>
 <p>Enter the Premiumize API key / PIN. Stored only in this browser.</p>
 <label>API key / PIN <input id="apikey" type="password" autocomplete="off"></label>
@@ -60,5 +60,20 @@
 <div class="fixfoot"><button id="fixSkip" class="chip">Skip</button><button id="fixCoverBtn" class="chip">Choose cover</button><button id="fixEditBtn" class="chip">Edit title/author</button></div>
 <div id="editBox" hidden><label>Title <input id="editTitle"></label><label>Author <input id="editAuthor"></label><label>Series <input id="editSeries"></label><label>Book number <input id="editNo" type="number" step="0.5"></label><button id="editSave" class="primary big">Save</button></div>
 </div></div>
+<div id="seriesModal" hidden role="dialog" aria-modal="true" aria-labelledby="seriesTitle"><div class="fixbox"><div class="fixhead"><h2 id="seriesTitle">Add to series</h2><button id="seriesClose" class="chip">Close</button></div>
+<p id="seriesSub"></p>
+<label>Existing series <select id="seriesPick"><option value="">New series…</option></select></label>
+<label>Series name <input id="seriesName" placeholder="e.g. The Boxcar Children"></label>
+<p class="hint">Book numbers are filled in from the book names where we can spot them. Change any number before saving.</p>
+<div id="seriesRows"></div>
+<p id="seriesStatus" role="status"></p>
+<div class="fixfoot"><button id="seriesSave" class="primary big">Save to series</button><button id="seriesCancel" class="chip">Cancel</button></div>
+</div></div>
+<div id="selectBar" hidden><strong id="selectCount">0 selected</strong>
+<button id="selectAllBtn" class="chip small">Select all shown</button>
+<button id="addSeriesBtn" class="chip small">Add to series</button>
+<button id="removeSeriesBtn" class="chip small">Remove from series</button>
+<button id="selectClearBtn" class="chip small">Clear</button>
+<button id="selectDoneBtn" class="chip small">Done</button></div>
 <audio id="audio" preload="metadata"></audio>
-<script src="scanner.js?v=17"></script><script src="meta.js?v=17"></script><script src="scanflow.js?v=17"></script><script src="playback.js?v=17"></script><script src="offline.js?v=17"></script><script src="browse.js?v=17"></script><script src="chapters.js?v=17"></script><script src="discover.js?v=17"></script><script src="home.js?v=17"></script><script src="app.js?v=17"></script></body></html>
+<script src="scanner.js?v=18"></script><script src="meta.js?v=18"></script><script src="scanflow.js?v=18"></script><script src="playback.js?v=18"></script><script src="offline.js?v=18"></script><script src="browse.js?v=18"></script><script src="chapters.js?v=18"></script><script src="discover.js?v=18"></script><script src="home.js?v=18"></script><script src="app.js?v=18"></script></body></html>

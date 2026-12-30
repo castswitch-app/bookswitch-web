@@ -166,6 +166,62 @@
     return (books || []).filter(b => matchesQuery(bookText(b), query));
   }
 
+
+  // --- Multi-select: add many books to a series manually ---
+  // Number already carried by a book: its seriesNo, a series pattern
+  // in title/folder/file name, or a leading number.
+  function detectedSeriesNo(b) {
+    const own = no(b);
+    if (own) return own;
+    const texts = [b && b.title, b && b.groupName,
+      b && b.tracks && b.tracks[0] && b.tracks[0].name];
+    for (const t of texts) {
+      if (!t) continue;
+      const x = clean(t).replace(/\.(mp3|m4b|m4a|aac|flac|ogg|opus|wav)$/i, '');
+      let m = x.match(/\b(?:book|volume|vol\.?|part|#)\s*(\d+(?:\.\d+)?)\b/i);
+      if (m) return parseFloat(m[1]);
+      m = x.match(/^.+?\s+(?:book\s*)?#?\s*(0\d|\d{1,2}(?:\.\d+)?)\s*[-–—:]\s+\S/i);
+      if (m && parseFloat(m[1]) <= 99) return parseFloat(m[1]);
+      m = x.match(/^0*(\d{1,2}(?:\.\d+)?)\s*[-–—:.]\s*\S/);
+      if (m) return parseFloat(m[1]);
+    }
+    return 0;
+  }
+  // Plan assignments for the selected books (in the order given):
+  // detected numbers are kept; the rest continue after the highest
+  // number already in the target series (or the highest detected).
+  // Numbers stay editable in the UI before saving.
+  function planSeriesAssignment(allBooks, selected, seriesName) {
+    const name = clean(seriesName);
+    const key = normKey(name);
+    let next = 0;
+    for (const b of allBooks || []) {
+      if (normKey(seriesNameOf(b)) === key && !(selected || []).includes(b))
+        next = Math.max(next, no(b));
+    }
+    const used = new Set();
+    const rows = (selected || []).map(b => {
+      const detected = detectedSeriesNo(b);
+      if (detected) used.add(detected);
+      return { book: b, seriesNo: detected, detected: !!detected };
+    });
+    next = Math.max(next, ...used, 0);
+    for (const row of rows) {
+      if (!row.seriesNo) { next += 1; while (used.has(next)) next += 1; row.seriesNo = next; used.add(next); }
+    }
+    return rows;
+  }
+  const seriesNameOf = b => clean(b && b.series);
+  function existingSeriesNames(allBooks) {
+    const map = new Map();
+    for (const b of allBooks || []) {
+      const name = seriesNameOf(b);
+      if (name) map.set(normKey(name), name);
+    }
+    return [...map.values()].sort((a, b) =>
+      a.replace(/^(the|a|an)\s+/i, '').localeCompare(b.replace(/^(the|a|an)\s+/i, ''), 'en-GB', { numeric: true }));
+  }
+
   // --- Chapter finder ---
   function chapterDuration(track) {
     const t = track || {};
@@ -229,6 +285,7 @@
 
   return { UNKNOWN, normKey, isUnknownAuthor, authorName, seriesName,
     bookCmp, fracOf, progressSummary, groupSeries, groupAuthors,
-    authorSections, filterBooks, chapterDuration, chapterEntries,
+    authorSections, filterBooks, detectedSeriesNo, planSeriesAssignment, existingSeriesNames,
+    chapterDuration, chapterEntries,
     filterChapters, searchChapters };
 });

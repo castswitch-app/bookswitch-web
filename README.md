@@ -207,3 +207,26 @@ Maggie Moo Special and progress keys unchanged.
 Open `index.html?v=17`. Republish changed root files (cache v17):
 index.html, app.js, discover.js, sw.js, manifest.webmanifest,
 README.md, bookswitch-audiobooks.html.
+
+## v18 Series matching + multi-select (30 Dec 2026)
+- Fixed a 25-book collection (Boxcar Children) matching/grouping
+  failure: "Series 02 - Volume", "Series #2 - Volume", "Volume
+  (Series, Book 2)" and "Series Book 3: Volume" now split into
+  series + number + clean volume title in scanner and metadata, so
+  search/scoring uses the volume (was capped at 75%, never
+  auto-applied). Series evidence no longer stops at 25 sibling
+  folders; loose numbered/title-only books in a series folder inherit
+  the series; author folders of standalones still do not. Known
+  Boxcar Children order/author added alongside Narnia/Magic Tree
+  House/Harry Potter. Fix matches retries once with a broader
+  near-miss search instead of showing an empty picker.
+- Multi-select in the library: **Select books**, tick many (or
+  Select all shown), **Add to series** — pick an existing series or
+  type a new name, book numbers are spotted from names and editable
+  before saving. **Remove from series** for the same selection.
+  Saved in overrides + library (survives reload/rescan, works
+  offline); manual series is never undone by auto-detection.
+- Open `index.html?v=18`. Republish changed root files (cache v18):
+  index.html, app.js, scanner.js, meta.js, browse.js, styles.css,
+  sw.js, manifest.webmanifest, README.md, bookswitch-audiobooks.html.
+  Do not clear site data — library/progress/overrides keys unchanged.
