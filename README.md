@@ -24,8 +24,8 @@ Serve this folder over http(s) or open `index.html`:
   then ⋮ → "Install BookSwitch Web" to pin it to the shelf like an app.
 - Local server test: `python3 -m http.server 8000` in this folder.
 
-## Connect Premiumize (grown-ups, once)
-1. Tap **⚙ Grown-ups**.
+## Connect Premiumize (Settings, once)
+1. Tap **Settings**.
 2. Paste Premiumize API key / PIN (premiumize.me → Account). Stored only in
    this browser's localStorage on this Chromebook; disconnect clears it.
 3. Browse to ONE folder (e.g. "Kids' Audiobooks") → **Use this folder**.
@@ -76,7 +76,7 @@ styles.css, manifest.webmanifest, sw.js (cache v3).
   last book restored to the mini-player after a refresh.
 - `offline.js`: Download for offline on the player, per-chapter progress,
   green Downloaded badge on cards, Remove download, Offline / Downloaded
-  filter pill next to Grown-ups. Blobs + meta in IndexedDB
+  filter pill next to Settings. Blobs + meta in IndexedDB
   (`bookswitch-offline`); playback prefers the downloaded copy.
   **CORS caveat:** Premiumize stream links are cross-origin — if the
   browser blocks reading them, the download fails with a clear on-screen
@@ -126,7 +126,7 @@ styles.css, manifest.webmanifest, sw.js (cache v3).
   order, in place (no re-render, scroll/playback preserved), persisted
   in localStorage `theme`, applied before first paint (no flash).
   Specialist themes Tile Gold, Aw-dible Amber, Smartypants Slate and
-  Tile Neon are in the Grown-ups picker, as on Android Settings.
+  Tile Neon are in the Settings picker, as on Android.
   Miami Vice Sunset gets its full gradient background.
 - Tests: themes 107, browse 51, chapters 34, playback-offline 40,
   scanner 31, meta 45, scanflow 14 (322 total).
@@ -155,7 +155,7 @@ Fantasy & Magic, Funny, Animals, Classics, Series Starters. Apple
 Books (iTunes Search, GB) data cached 24h in localStorage
 `discover_cache_v1`; covers/title/author/duration/genre, kid-safe
 filter, owned-in-library badge + Listen now, tap detail with
-description. No download/purchase links shown. Grown-ups can add
+description. No download/purchase links shown. Settings can add
 their own named custom link templates ({title}/{author}/{query}
 placeholders, generic, localStorage `discover_custom_links_v1`),
 shown as buttons on Discover detail pages. Open `?v=13`.
@@ -230,3 +230,13 @@ README.md, bookswitch-audiobooks.html.
   index.html, app.js, scanner.js, meta.js, browse.js, styles.css,
   sw.js, manifest.webmanifest, README.md, bookswitch-audiobooks.html.
   Do not clear site data — library/progress/overrides keys unchanged.
+
+## v19 Settings label (30 Dec 2026)
+- "Grown-ups" button/heading renamed to **Settings** everywhere
+  user-visible; function unchanged (same panel, same storage keys).
+- Includes all v18 series-matching + multi-select fixes.
+- Open `index.html?v=19`. Republish changed root files (cache v19):
+  README.md, app.js, bookswitch-audiobooks.html, browse.js,
+  index.html, manifest.webmanifest, meta.js, scanner.js, styles.css,
+  sw.js. Do not clear site data — library/progress/overrides keys
+  unchanged.

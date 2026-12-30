@@ -1,13 +1,13 @@
 <!doctype html><html lang="en-GB"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>BookSwitch Web</title>
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="googlebot" content="noindex,nofollow">
-<link rel="manifest" href="manifest.webmanifest?v=18"><link rel="icon" href="favicon.ico?v=18" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=18"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png?v=18"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=18"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-title" content="BookSwitch Web">
+<link rel="manifest" href="manifest.webmanifest?v=19"><link rel="icon" href="favicon.ico?v=19" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png?v=19"><link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png?v=19"><link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png?v=19"><meta name="theme-color" content="#000000"><meta name="apple-mobile-web-app-title" content="BookSwitch Web">
 <script>
 // Theme palettes ported exactly from Android BookSwitch:
 // FlagshipLogic.THEME_CYCLE / themeLabel / MIAMI_SUNSET + MainActivity.theme().
 // Quick button cycles THEME_CYCLE in tap order (silent, seamless); the four
 // specialist themes (gold, awdible, smarty, neon) are Settings-only on
-// Android, so here they live in the Grown-ups picker, not the cycle.
+// Android, so here they live in the Settings picker, not the cycle.
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.BookSwitchThemes = factory();
@@ -126,7 +126,6 @@
   return { DEFAULT_THEME, THEME_VERSION, THEME_CYCLE, SPECIALIST, ALL, THEMES, isTheme,
     themeLabel, nextTheme, varsFor, current, apply, cycle, contrast };
 });
-
 </script><style>
 :root{--bg:#f6e3f4;--card:#fff8fc;--card2:#fbeef7;--line:#d9a441;--text:#3d214f;--mut:#6a4a7d;--acc:#a61e7a}
 *{box-sizing:border-box}body{margin:0;background-color:var(--bg);background-image:var(--bg-grad,none);background-attachment:fixed;color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:0 28px 110px}
@@ -467,10 +466,9 @@ body.selecting .card .pick{display:flex}
 .card.selected .pick{background:var(--acc);border-color:var(--acc)}
 .card.selected .pick svg{opacity:1}
 @media(max-width:700px){#selectBar{left:8px;right:8px;bottom:8px}#selectCount{width:100%}.series-row{grid-template-columns:1fr 76px}}
-
 </style><style>[hidden]{display:none!important}.brand{display:flex;gap:12px;align-items:center}.brand svg,.brand img{width:44px;height:44px;flex:none;border-radius:10px}</style></head><body>
-<header><div class="brand"><img src="icon-192.png?v=18" onerror="this.onerror=null;this.src='logo.svg?v=18'" alt="BookSwitch logo" width="44" height="44"><div><h1>BookSwitch Web</h1><p>Audiobooks</p></div></div>
-<div class="headbtns"><button id="themeBtn" class="chip iconchip" aria-label="Cycle theme colour" title="Cycle theme colour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><button id="selectBtn" class="chip" hidden aria-pressed="false">Select books</button><button id="fixBtn" class="chip" hidden>Fix matches</button><button id="refreshMetaBtn" class="chip" hidden>Refresh metadata</button><button id="rescanBtn" class="chip" hidden>Rescan</button><button id="offlineBtn" class="chip" aria-pressed="false">Offline / Downloaded</button><button id="settingsBtn" class="chip">Grown-ups</button></div></header>
+<header><div class="brand"><img src="icon-192.png?v=19" onerror="this.onerror=null;this.src='logo.svg?v=19'" alt="BookSwitch logo" width="44" height="44"><div><h1>BookSwitch Web</h1><p>Audiobooks</p></div></div>
+<div class="headbtns"><button id="themeBtn" class="chip iconchip" aria-label="Cycle theme colour" title="Cycle theme colour"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor"/></svg></button><button id="selectBtn" class="chip" hidden aria-pressed="false">Select books</button><button id="fixBtn" class="chip" hidden>Fix matches</button><button id="refreshMetaBtn" class="chip" hidden>Refresh metadata</button><button id="rescanBtn" class="chip" hidden>Rescan</button><button id="offlineBtn" class="chip" aria-pressed="false">Offline / Downloaded</button><button id="settingsBtn" class="chip">Settings</button></div></header>
 <section id="setup" class="panel" hidden><h2>Connect Premiumize</h2>
 <p>Enter the Premiumize API key / PIN. Stored only in this browser.</p>
 <label>API key / PIN <input id="apikey" type="password" autocomplete="off"></label>
@@ -478,7 +476,7 @@ body.selecting .card .pick{display:flex}
 <div id="folderPicker" hidden><h3 id="folderPath"></h3><button id="useFolderBtn" class="primary big">Use this folder</button>
 <div id="folderList"></div><button id="folderUpBtn" class="chip">Up</button></div><hr><label>Theme <select id="themeSelect"></select></label>
 <p class="hint">The round button at the top cycles colours. Specialist themes are here.</p><hr>
-<hr><h3>Discover links (grown-ups)</h3>
+<hr><h3>Discover links (Settings)</h3>
 <p class="hint">Your own links, shown on Discover book pages. Use {title}, {author} or {query} in the address and they will be filled in for each book. Stored only in this browser.</p>
 <div id="customLinksList"></div>
 <label>Link name <input id="customLinkName" placeholder="e.g. My library search"></label>
@@ -1179,7 +1177,6 @@ body.selecting .card .pick{display:flex}
     childContext, scanTree, cleanSeriesHint, kindFromName, isImage, collectionRange, expandCollectionBook,
     isTimestampFolder, cleanChapterLabel, hasAudioDescendant, pruneTree };
 });
-
 </script><script>
 // BookSwitch metadata matching — JS port of Android MatchLogic.java,
 // CoverMatchLogic.java and MainActivity candidatesFor/scoreCandFor/
@@ -2079,7 +2076,6 @@ function normalizeLibrary(raw){
 }
 return{scanLibrary,pool,withTimeout,friendlyError,normalizeLibrary};
 });
-
 </script><script>
 // Continue Listening progress logic — pure, testable, no DOM.
 // Progress lives in a version-independent localStorage key
@@ -2278,7 +2274,6 @@ return{scanLibrary,pool,withTimeout,friendlyError,normalizeLibrary};
     recordProgress, shouldReloadAudio, progressFrac, isInProgress,
     continueList, chapterLabel, secondsLeft, timeLeftLabel };
 });
-
 </script><script>
 // Offline downloads: audio blobs in IndexedDB so downloaded books play
 // with no Wi-Fi. Pure helpers are Node-testable; the IndexedDB wrapper
@@ -2417,7 +2412,6 @@ return{scanLibrary,pool,withTimeout,friendlyError,normalizeLibrary};
   return { keyFor, planDownload, stateFor, indexByBook, isQuotaError,
     friendlyDownloadError, listMeta, putTrack, getBlob, removeBook };
 });
-
 </script><script>
 // Browse by Series / Authors — pure grouping logic, no DOM.
 // Books: {id,title,author,series,seriesNo,coverUrl,tracks[]}
@@ -2710,7 +2704,6 @@ return{scanLibrary,pool,withTimeout,friendlyError,normalizeLibrary};
     chapterDuration, chapterEntries,
     filterChapters, searchChapters };
 });
-
 </script><script>
 // Online chapter metadata for single-file audiobooks — same route as the
 // Android app: Audible catalog search (UK then US) -> ASIN -> Audnexus
@@ -2948,7 +2941,6 @@ return{scanLibrary,pool,withTimeout,friendlyError,normalizeLibrary};
     findAsin, audibleChapters, openLibraryToc, itunesDurationMin,
     fetchChapters, chapterAt, scaleFor, fmtStart };
 });
-
 </script><script>
 // Discover for children & teens — pure logic, no DOM.
 // Data: Apple iTunes Search API (media=audiobook, GB) + Apple top
@@ -3204,7 +3196,7 @@ return{scanLibrary,pool,withTimeout,friendlyError,normalizeLibrary};
     return (items || []).filter(it =>
       norm(it.title + ' ' + it.author + ' ' + it.genre).includes(s));
   }
-  // Grown-ups custom link templates: Ric's own named links with
+  // Settings custom link templates: Ric's own named links with
   // {title} {author} {query} placeholders. Generic only — nothing
   // hardcoded here. Stored in localStorage by the app.
   const LINKS_KEY = 'discover_custom_links_v1';
@@ -3231,7 +3223,6 @@ return{scanLibrary,pool,withTimeout,friendlyError,normalizeLibrary};
     CACHE_KEY, CACHE_TTL, TRENDING_TTL, cacheFresh, titleCore, surname, matchOwned,
     filterItems, LINKS_KEY, cleanLinks, expandLink, norm };
 });
-
 </script><script>
 // Home screen shelves — pure logic, no DOM.
 // Recently Added: first-seen date per stable author::title slug in a
@@ -3385,7 +3376,6 @@ return{scanLibrary,pool,withTimeout,friendlyError,normalizeLibrary};
     addedLabel, recentlyAdded, hasListened, startTier,
     notListenedYet, daySeed };
 });
-
 </script><script>
 'use strict';
 const $=id=>document.getElementById(id);
@@ -3779,7 +3769,7 @@ function showSetup(){$('setup').hidden=false;$('apikey').value=store.k;}
 $('settingsBtn').onclick=()=>{$('setup').hidden=!$('setup').hidden;$('apikey').value=store.k;};
 $('rescanBtn').onclick=scan;
 // Theme quick button (Android contrast icon): silent cycle, in place,
-// scroll + playback untouched. Specialist themes via Grown-ups picker.
+// scroll + playback untouched. Specialist themes via Settings picker.
 function syncThemeUi(){const t=Themes.current();
  $('themeBtn').title='Cycle theme colour \u2014 '+Themes.themeLabel(t);
  $('themeBtn').setAttribute('aria-label','Cycle theme colour, current '+Themes.themeLabel(t));
@@ -3860,7 +3850,7 @@ function chapterHits(grid,list,q){if(!q||q.length<2)return;
 
 // Discover: children & teens recommendations (Apple Books data,
 // cached 24h). Beautiful simple shelves; owned books badged and
-// playable; grown-ups' own custom links on the detail page.
+// playable; Settings custom links on the detail page.
 async function loadDiscover(force){
  const cat=Discover.categoryById(discoverCat),gen=++discoverGen;
  const cache=store.discoverCache,entry=cache[cat.id];
@@ -3954,7 +3944,7 @@ function renderDiscoverDetail(grid,it){
   note.textContent='Not in your library yet — ask a grown-up if you would like this one.';
   info.appendChild(note);}
  wrap.appendChild(info);grid.appendChild(wrap);}
-// Grown-ups custom links settings (generic templates, local only).
+// Settings custom links (generic templates, local only).
 function renderCustomLinks(){
  const list=$('customLinksList');if(!list)return;list.innerHTML='';
  const links=Discover.cleanLinks(store.customLinks);
@@ -3996,7 +3986,7 @@ function renderHome(grid,base,q){
   return;}
  if(!base.length){grid.innerHTML=offlineOnly
   ?'<p class="empty">No downloaded audiobooks yet. Open a book and tap Download for offline.</p>'
-  :'<p class="empty">No audiobooks yet. Grown-ups: connect Premiumize and pick the audiobooks folder.</p>';return;}
+  :'<p class="empty">No audiobooks yet. Open Settings to connect Premiumize and pick the audiobooks folder.</p>';return;}
  const cont=Playback.continueList(base,store.listeningProgress,10);
  if(cont.length)homeShelf(grid,'Continue Listening','Tap to carry on where you left off',cont,null,true);
  const recent=Home?Home.recentlyAdded(base,store.firstSeen,
@@ -4060,7 +4050,7 @@ function render(){visibleBooks=[];const q=$('search').value.trim();
   for(const b of list){const key=b.series||'All audiobooks';if(!shelves.has(key))shelves.set(key,[]);shelves.get(key).push(b);}
   for(const [name,items] of shelves){items.sort(Browse.bookCmp);shelfInto(grid,name,items);}
   if(!list.length&&!grid.querySelector('.chapter-hit'))
-   grid.innerHTML=offlineOnly?'<p class="empty">No downloaded audiobooks yet. Open a book and tap Download for offline.</p>':'<p class="empty">No audiobooks yet. Grown-ups: connect Premiumize and pick the audiobooks folder.</p>';
+   grid.innerHTML=offlineOnly?'<p class="empty">No downloaded audiobooks yet. Open a book and tap Download for offline.</p>':'<p class="empty">No audiobooks yet. Open Settings to connect Premiumize and pick the audiobooks folder.</p>';
  }
  updateFixBtn();}
 document.querySelectorAll('#browseTabs .btab').forEach(t=>t.onclick=()=>{
@@ -4261,7 +4251,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=18').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=19').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 // First-open disclaimer (v16): shown once, dismissed flag is
 // version-independent so updates never re-show it.
 (function initDisclaimer(){const KEY='bookswitch_web_disclaimer_seen_v1';let seen=false;
@@ -4280,5 +4270,4 @@ else if(!books.length)showSetup();
 if(books.length)$('status').textContent=books.length+' audiobooks (saved)';
 setTimeout(()=>{if(books.length&&store.k&&!scanning)enrichMeta();},3000);
 setTimeout(()=>{if(books.length)chapterSweep();},6000);
-
 </script></body></html>

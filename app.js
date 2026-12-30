@@ -390,7 +390,7 @@ function showSetup(){$('setup').hidden=false;$('apikey').value=store.k;}
 $('settingsBtn').onclick=()=>{$('setup').hidden=!$('setup').hidden;$('apikey').value=store.k;};
 $('rescanBtn').onclick=scan;
 // Theme quick button (Android contrast icon): silent cycle, in place,
-// scroll + playback untouched. Specialist themes via Grown-ups picker.
+// scroll + playback untouched. Specialist themes via Settings picker.
 function syncThemeUi(){const t=Themes.current();
  $('themeBtn').title='Cycle theme colour \u2014 '+Themes.themeLabel(t);
  $('themeBtn').setAttribute('aria-label','Cycle theme colour, current '+Themes.themeLabel(t));
@@ -471,7 +471,7 @@ function chapterHits(grid,list,q){if(!q||q.length<2)return;
 
 // Discover: children & teens recommendations (Apple Books data,
 // cached 24h). Beautiful simple shelves; owned books badged and
-// playable; grown-ups' own custom links on the detail page.
+// playable; Settings custom links on the detail page.
 async function loadDiscover(force){
  const cat=Discover.categoryById(discoverCat),gen=++discoverGen;
  const cache=store.discoverCache,entry=cache[cat.id];
@@ -565,7 +565,7 @@ function renderDiscoverDetail(grid,it){
   note.textContent='Not in your library yet — ask a grown-up if you would like this one.';
   info.appendChild(note);}
  wrap.appendChild(info);grid.appendChild(wrap);}
-// Grown-ups custom links settings (generic templates, local only).
+// Settings custom links (generic templates, local only).
 function renderCustomLinks(){
  const list=$('customLinksList');if(!list)return;list.innerHTML='';
  const links=Discover.cleanLinks(store.customLinks);
@@ -607,7 +607,7 @@ function renderHome(grid,base,q){
   return;}
  if(!base.length){grid.innerHTML=offlineOnly
   ?'<p class="empty">No downloaded audiobooks yet. Open a book and tap Download for offline.</p>'
-  :'<p class="empty">No audiobooks yet. Grown-ups: connect Premiumize and pick the audiobooks folder.</p>';return;}
+  :'<p class="empty">No audiobooks yet. Open Settings to connect Premiumize and pick the audiobooks folder.</p>';return;}
  const cont=Playback.continueList(base,store.listeningProgress,10);
  if(cont.length)homeShelf(grid,'Continue Listening','Tap to carry on where you left off',cont,null,true);
  const recent=Home?Home.recentlyAdded(base,store.firstSeen,
@@ -671,7 +671,7 @@ function render(){visibleBooks=[];const q=$('search').value.trim();
   for(const b of list){const key=b.series||'All audiobooks';if(!shelves.has(key))shelves.set(key,[]);shelves.get(key).push(b);}
   for(const [name,items] of shelves){items.sort(Browse.bookCmp);shelfInto(grid,name,items);}
   if(!list.length&&!grid.querySelector('.chapter-hit'))
-   grid.innerHTML=offlineOnly?'<p class="empty">No downloaded audiobooks yet. Open a book and tap Download for offline.</p>':'<p class="empty">No audiobooks yet. Grown-ups: connect Premiumize and pick the audiobooks folder.</p>';
+   grid.innerHTML=offlineOnly?'<p class="empty">No downloaded audiobooks yet. Open a book and tap Download for offline.</p>':'<p class="empty">No audiobooks yet. Open Settings to connect Premiumize and pick the audiobooks folder.</p>';
  }
  updateFixBtn();}
 document.querySelectorAll('#browseTabs .btab').forEach(t=>t.onclick=()=>{
@@ -872,7 +872,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=18').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=19').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 // First-open disclaimer (v16): shown once, dismissed flag is
 // version-independent so updates never re-show it.
 (function initDisclaimer(){const KEY='bookswitch_web_disclaimer_seen_v1';let seen=false;
