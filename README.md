@@ -240,3 +240,4 @@ README.md, bookswitch-audiobooks.html.
   index.html, manifest.webmanifest, meta.js, scanner.js, styles.css,
   sw.js. Do not clear site data — library/progress/overrides keys
   unchanged.
+<!-- Redeploy v19: Pages build was stuck queued 30 Dec; retriggered 31 Dec 2026. -->
