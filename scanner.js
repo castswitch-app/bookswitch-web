@@ -137,7 +137,8 @@
         !/^\d+(?:\.\d+)?\)?$/.test(m[3].trim()) &&
         !/\b(books|series)\s*\(?$/i.test(m[1].trim()) &&
         (m[1].trim().split(/\s+/).length >= 2 || /^0\d$/.test(m[2]) || /#|book/i.test(x.slice(m[1].length, m[1].length + 8))) &&
-        !/^(chapter|part|disc|cd|track)\b/i.test(m[3].trim()))
+        !/^(chapter|part|disc|cd|track)\b/i.test(m[3].trim()) &&
+        !/^(chapter|part|disc|cd|track|book|volume|vol|section|episode)$/i.test(m[1].trim()))
       return parseFloat(m[2]);
     return 0;
   }
@@ -208,7 +209,8 @@
     if (x && x === x.toUpperCase() && /[A-Z]/.test(x))
       x = x.toLowerCase().replace(/\b\w/g, c => c.toUpperCase())
         .replace(/\bAnd\b/g, 'and').replace(/\bOf\b/g, 'of');
-    if (/^(kids|my|maggie|audiobooks?|books|library|downloads?)\b/i.test(x)) x = '';
+    if (/^(kids|my|maggie|audiobooks?|books|library|downloads?)\b/i.test(x) ||
+        /^(chapter|part|disc|cd|track|book|volume|vol|section|episode)(\s*\d+(\.\d+)?)?$/i.test(norm(x))) x = '';
     return { series: x, author };
   }
 
@@ -283,6 +285,9 @@
     let m = x.match(/^(.+?)\s*\((?:19|20)\d\d\)\s+(.+)$/);
     if (m && personLike(m[1].trim())) return [stripLeadingOrder(m[2].trim()), m[1].trim()];
     x = cleanFolderName(x);
+    x = x.replace(/^(chapter|part|disc|cd|track|ch)\.?\s*0*\d+(\.\d+)?\s*[-–—:]\s*/i, '');
+    m = x.match(/^(.+?)\s+by\s+((?:\p{Lu}\.?\s*){0,3}\p{Lu}[\p{L}'’.-]+(?:\s+\p{Lu}[\p{L}'’.-]+){0,2})$/u);
+    if (m && m[1].trim().split(/\s+/).length >= 2) return [stripLeadingOrder(m[1].trim()), m[2].trim()];
     m = x.match(/^((?:\p{Lu}\.\s*){1,3}\p{Lu}[\p{L}'’.-]+)\s+(.+)$/u);
     if (m && m[2].trim().split(/\s+/).length >= 2) return [stripLeadingOrder(m[2].trim()), m[1].trim()];
     m = x.match(/^(.+?)\s+[-–—]\s+(.+)$/);

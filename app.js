@@ -26,7 +26,13 @@ function applyCoverOverrides(list){const cov=store.coverOverrides;
  for(const b of list){const url=cov[Meta.stableBookId(b)]||cov[b.id];
   if(url){b.coverUrl=url;b.coverManual=true;}}return list;}
 function applyOverrides(list){const ov=store.overrides;
- for(const b of list){const o=ov[b.id]||ov[Meta.stableBookId(b)];if(o)Object.assign(b,o);}
+ for(const b of list){let o=ov[b.id]||ov[Meta.stableBookId(b)];
+  if(!o){const bt=Meta.norm(b.title||'');
+   // v19 changed some titles/series, breaking stable ids: fall back
+   // to a unique title match so manual matches/covers are preserved.
+   const hits=Object.values(ov).filter(x=>x&&Meta.norm(x.title||'')===bt);
+   if(hits.length===1)o=hits[0];}
+  if(o)Object.assign(b,o);}
  return applyCoverOverrides(list);}
 function applyChapterCache(list){const cache=store.chapterCache;
  for(const b of list){const c=cache[Meta.stableBookId(b)]||cache[b.id];
@@ -872,7 +878,7 @@ $('demoBtn').onclick=()=>{demo=true;
    F('Book 02 - Chamber of Secrets',[f('01 - Chapter 1.mp3')])]),
   F('Katherine Rundell',[F('Impossible Creatures',[f('Impossible Creatures - 001 - The Archipelago.mp3'),f('Impossible Creatures - 002 - The Sphinx.mp3')])])]));
  $('setup').hidden=true;$('status').textContent='Demo library — connect Premiumize for real books';books=tidy(books);render();};
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=19').then(r=>r.update()).catch(()=>{}).catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js?v=20').then(r=>r.update()).catch(()=>{}).catch(()=>{});
 // First-open disclaimer (v16): shown once, dismissed flag is
 // version-independent so updates never re-show it.
 (function initDisclaimer(){const KEY='bookswitch_web_disclaimer_seen_v1';let seen=false;

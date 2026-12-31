@@ -222,7 +222,7 @@ const sourceRank=src=>/audible/i.test(src||'')?12:/apple|itunes/i.test(src||'')?
 function stableBookId(b){const t=norm(cleanBookTitle(b.title||''));
  const known=KNOWN_SERIES.flatMap(k=>k.books.map(([f,no])=>({k,f,no}))).find(x=>t.includes(x.f));
  if(known)return norm(known.k.series)+'|'+known.no+'|'+norm(known.k.author);
- return [norm(b.series||''),b.seriesNo||'',t,norm(isBadAuthor(b.author)?'':b.author)].join('|');}
+ return [isGenericSeries(b.series)?'':norm(b.series||''),isGenericSeries(b.series)?'':(b.seriesNo||''),t,norm(isBadAuthor(b.author)?'':b.author)].join('|');}
 const isbnNorm=v=>{const x=(v||'').replace(/[^0-9Xx]/g,'').toUpperCase();
  return(x.length===13||x.length===10)?x:'';};
 function extractIsbn(...texts){for(const t of texts){if(!t)continue;
@@ -262,6 +262,8 @@ function seriesIndexFromName(n){if(!n)return 0;
 // Series (Books 1-15) by Enid Blyton" -> The Find-Outers + author;
 // "SPY SCHOOL SERIES" -> Spy School. Range/by-author/series words
 // are folder packaging, not part of the series name.
+const GENERIC_SERIES=/^(chapter|part|disc|cd|track|book|volume|vol|section|episode)(\s*\d+(\.\d+)?)?$/i;
+const isGenericSeries=v=>GENERIC_SERIES.test(norm(v||''));
 function cleanSeriesHint(raw){
  if(!raw)return {series:'',author:''};
  let x=cleanBookTitle(String(raw).replace(/_/g,' ').replace(/\s+/g,' ').trim());
@@ -276,7 +278,7 @@ function cleanSeriesHint(raw){
  if(x&&x===x.toUpperCase()&&/[A-Z]/.test(x))
   x=x.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase())
      .replace(/\bAnd\b/g,'and').replace(/\bOf\b/g,'of').replace(/\bThe\b/g,'The');
- if(/^(kids|my|maggie|audiobooks?|books|library|downloads?)\b/i.test(x))x='';
+ if(/^(kids|my|maggie|audiobooks?|books|library|downloads?)\b/i.test(x)||isGenericSeries(x))x='';
  return {series:x,author};}
 
 // General series patterns in a title/folder/file name, e.g.
@@ -297,6 +299,7 @@ function parseSeriesPattern(raw){
    .replace(/^[-–—:,]+\s*/,'').trim();
   if(!series||series.length<3||!(no>0)||no>99||!title||title.length<2)return null;
   if(/^(chapter|part|disc|cd|track|book|volume|vol)\b/i.test(title))return null;
+  if(isGenericSeries(series)||/^(chapter|part|disc|cd|track|section|episode)\b/i.test(series))return null;
   if(/^\d+(?:\.\d+)?\)?$/.test(title))return null; // "Books 0.5-25" range
   if(/\b(books|series)\s*\(?$/i.test(series))return null;
   if(/^(the\s+)?(complete|collection|omnibus)$/i.test(series))return null;
@@ -363,6 +366,17 @@ const KNOWN_SERIES=[
 function detectSeries(book){
  if(book.seriesManual)return book;
  let title=cleanBookTitle(book.title||'');book.title=title;
+ // Repair v18/v19 over-triggering on saved libraries: a generic
+ // "series" (Chapter/Part/...) or the book's own title as series
+ // (its folder) is not a series. Manual assignments untouched above.
+ if(isGenericSeries(book.series)||(book.series&&norm(book.series)===norm(title)&&!(book.seriesNo>0)&&!/\b(series|collection|box set|books?\s*\d)/i.test(book.groupName||''))){
+  book.series='';book.seriesNo=0;}
+ if(isBadAuthor(book.author)&&!book.authorManual){
+  let by=title.match(/^(.+?)\s+by\s+((?:\p{Lu}\.?\s*){0,3}\p{Lu}[\p{L}'’.-]+(?:\s+\p{Lu}[\p{L}'’.-]+){0,2})$/u);
+  if(by&&by[1].trim().split(/\s+/).length>=2){book.author=by[2].trim();book.title=title=by[1].trim();}
+  else{let at=title.match(/^((?:\p{Lu}\.\s*){0,2}\p{Lu}[\p{L}'’.-]+(?:\s+\p{Lu}[\p{L}'’.-]+){1,2})\s+[-–—]\s+(.+)$/u);
+   if(at&&!/\b(the|of|and|mysteries|adventures)\b/i.test(at[1])&&at[2].trim().split(/\s+/).length>=2){
+    book.author=at[1].trim();book.title=title=at[2].trim();}}}
  let parsedNo=false;
  // Folder hint first when the title contains it (series-after
  // titles): "The Lightning Thief Percy Jackson and the Olympians,
@@ -387,8 +401,9 @@ function detectSeries(book){
  // "Series 02 - Volume" / "Volume (Series, Book 2)" in title, folder
  // or file name: split into series + number + clean volume title so
  // matching searches the volume, not the whole collection string.
- for(const srcText of parsedNo?[]:[title,
-   (book.tracks&&book.tracks[0])?book.tracks[0].name:'']){
+ const trackName=(book.tracks&&book.tracks[0])?book.tracks[0].name:'';
+ const trackIsChapter=/^(chapter|part|disc|cd|track|ch)\b/i.test(cleanBookTitle(trackName||''));
+ for(const srcText of parsedNo?[]:[title,trackIsChapter?'':trackName]){
   const pat=parseSeriesPattern(srcText);
   if(pat){book.series=pat.series;book.seriesNo=pat.seriesNo;
    if(norm(pat.title)!==norm(title)||srcText===title){book.title=pat.title;title=pat.title;}
@@ -427,10 +442,10 @@ function detectSeries(book){
  // number, series-after titles without a "The" to split on).
  const hint=cleanSeriesHint(book.groupName);
  if(hint.author&&isBadAuthor(book.author)&&!book.authorManual)book.author=hint.author;
- if(hint.series&&!book.series){
+ if(hint.series&&!book.series&&(norm(hint.series)!==norm(title)||/\b(series|collection|box set|books?\s*\d)/i.test(book.groupName||''))&&!(book.author&&norm(hint.series).includes(norm(book.author))&&norm(hint.series).includes(norm(title)))){
   const nt=norm(title),nh=norm(hint.series);
   const marker=title.match(/\b(?:book|volume|vol\.?|#)\s*(\d+(?:\.\d+)?)\s*$/i);
-  if(nt.includes(nh)){
+  if(nt!==nh&&nt.includes(nh)){
    book.series=hint.series;
    if(marker)book.seriesNo=parseFloat(marker[1]);
    const before=title.slice(0,nt.indexOf(nh)).replace(/\s*[-–—:,]+$/,'').trim();

@@ -240,4 +240,16 @@ README.md, bookswitch-audiobooks.html.
   index.html, manifest.webmanifest, meta.js, scanner.js, styles.css,
   sw.js. Do not clear site data — library/progress/overrides keys
   unchanged.
-<!-- Redeploy v19: Pages build was stuck queued 30 Dec; retriggered 31 Dec 2026. -->
+
+## v20 Chapter-series regression fix (31 Dec 2026)
+- "Chapter 01 - Title" / "Part 01 - Title" files are chapters, not a
+  series called Chapter; generic series names are rejected and
+  repaired on saved libraries (manual series untouched).
+- A book folder named after the book is no longer its own series;
+  Author - Title and Title by Author parse again.
+- Overrides fall back to a unique title match so manual matches and
+  covers survive the v19 title/series changes.
+- Open `index.html?v=20`. Republish: README.md, app.js,
+  bookswitch-audiobooks.html, browse.js, index.html,
+  manifest.webmanifest, meta.js, scanner.js, styles.css, sw.js.
+  Do not clear site data — library/progress/overrides keys unchanged.
